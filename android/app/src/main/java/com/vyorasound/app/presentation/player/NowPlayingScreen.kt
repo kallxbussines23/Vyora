@@ -1,6 +1,11 @@
 package com.vyorasound.app.presentation.player
 
+import android.app.DownloadManager
+import android.content.Context
+import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -35,6 +40,7 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -50,7 +56,10 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +83,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -116,6 +126,9 @@ fun NowPlayingScreen(
     val song = playerState.currentSong
     var showQueueSheet by remember { mutableStateOf(false) }
     var showLyricsSheet by remember { mutableStateOf(false) }
+    var showDownloadDialog by remember { mutableStateOf(false) }
+    var downloadUrl by remember { mutableStateOf("") }
+    val context = LocalContext.current
 
     val artScale by animateFloatAsState(
         targetValue = if (playerState.isPlaying) 1f else 0.93f,
@@ -602,10 +615,104 @@ fun NowPlayingScreen(
                         )
                     }
                 }
+
+                GlassPill(
+                    selected = false,
+                    onClick = { showDownloadDialog = true }
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = null,
+                            tint = NexaColors.Primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Download",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = NexaColors.TextPrimary
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
         }
+    }
+
+    if (showDownloadDialog) {
+        AlertDialog(
+            onDismissRequest = { showDownloadDialog = false },
+            containerColor = NexaColors.SurfaceHigh,
+            title = { Text("Download audio", color = NexaColors.TextPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Masukkan URL audio langsung dari sumber yang mengizinkan pengunduhan. Link YouTube Music bukan URL file unduhan.",
+                        color = NexaColors.TextSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = downloadUrl,
+                        onValueChange = { downloadUrl = it },
+                        singleLine = true,
+                        placeholder = { Text("https://sumber-resmi.com/audio.mp3") }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val parsed = runCatching { Uri.parse(downloadUrl.trim()) }.getOrNull()
+                    val host = parsed?.host?.lowercase().orEmpty()
+                    val blockedHost = host == "youtube.com" ||
+                        host.endsWith(".youtube.com") ||
+                        host == "youtu.be" ||
+                        host.endsWith(".googlevideo.com")
+                    if (parsed?.scheme != "https" || host.isBlank() || blockedHost) {
+                        Toast.makeText(
+                            context,
+                            "Gunakan URL HTTPS audio langsung dari sumber yang mengizinkan download.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else {
+                        runCatching {
+                            val safeTitle = song?.title.orEmpty()
+                                .replace(Regex("[^A-Za-z0-9._ -]"), "")
+                                .trim()
+                                .ifBlank { "Vyora-Audio" }
+                            val request = DownloadManager.Request(parsed)
+                                .setTitle(safeTitle)
+                                .setDescription("Mengunduh audio ke Music/Vyora")
+                                .setNotificationVisibility(
+                                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                                )
+                                .setAllowedOverMetered(true)
+                                .setAllowedOverRoaming(false)
+                                .setDestinationInExternalPublicDir(
+                                    Environment.DIRECTORY_MUSIC,
+                                    "Vyora/$safeTitle.audio"
+                                )
+                            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                            manager.enqueue(request)
+                        }.onSuccess {
+                            Toast.makeText(context, "Download dimulai", Toast.LENGTH_SHORT).show()
+                            showDownloadDialog = false
+                            downloadUrl = ""
+                        }.onFailure {
+                            Toast.makeText(context, "Gagal memulai download: ${it.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }) {
+                    Text("Mulai download", color = NexaColors.Primary)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDownloadDialog = false }) {
+                    Text("Batal", color = NexaColors.TextSecondary)
+                }
+            }
+        )
     }
 
     if (showQueueSheet) {
