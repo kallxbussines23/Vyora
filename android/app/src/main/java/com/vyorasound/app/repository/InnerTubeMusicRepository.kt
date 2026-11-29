@@ -85,9 +85,7 @@ class LoginRequiredPlaybackException(message: String) : IOException(message)
 class InnerTubeMusicRepository(
     private val apiService: InnerTubeApiService,
     private val streamProber: StreamProber = OkHttpStreamProber(NetworkModule.streamOkHttpClient),
-    private val noLoginFallbackResolver: NoLoginFallbackResolver = PublicApiNoLoginFallbackResolver(),
-    private val authProvider: YouTubeAuthProvider = NoOpYouTubeAuthProvider,
-    private val ableStyleStreamResolver: AbleStyleStreamResolver = AbleStyleStreamResolver()
+    private val authProvider: YouTubeAuthProvider = NoOpYouTubeAuthProvider
 ) : MusicRepository {
 
     private data class CacheEntry<T>(val value: T, val expiresAtMs: Long)
@@ -407,30 +405,7 @@ class InnerTubeMusicRepository(
                 return@withContext Result.success(cached)
             }
 
-            val ableStyleStream = try {
-                ableStyleStreamResolver.resolve(videoId)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                PlaybackDiagnostics.w(
-                    "AbleStyleResolveFailed | videoId=$videoId | reason=${error.message ?: error.javaClass.simpleName}"
-                )
-                null
-            }
-            if (ableStyleStream != null) {
-                val probe = streamProber.probe(ableStyleStream)
-                if (probe.isPlayable) {
-                    streamCache.put(videoId, ableStyleStream)
-                    PlaybackDiagnostics.i(
-                        "AbleStyleStreamCached | videoId=$videoId | itag=${ableStyleStream.itag} | bitrate=${ableStyleStream.bitrate}"
-                    )
-                    return@withContext Result.success(ableStyleStream)
-                }
-                PlaybackDiagnostics.w(
-                    "AbleStyleStreamRejected | videoId=$videoId | status=${probe.httpStatus} | reason=${probe.errorDetail}"
-                )
-            }
-            // Preserve the existing InnerTube player-resolution path as fallback.
+            // Resolve playback directly through the same InnerTube service used by YouTube Music search.
             ensureVisitorData()
             ensureNativeVisitorData()
             val isAuthenticated = authProvider.refreshSessionState()
@@ -549,22 +524,6 @@ class InnerTubeMusicRepository(
                         )
                     }
                 }
-            }
-
-            // Fallback to keyless public audio relays (Piped / Invidious) when direct InnerTube
-            // requests are blocked by datacenter/IP LOGIN_REQUIRED checks
-            val fallbackStream = noLoginFallbackResolver.resolvePlayableStream(
-                videoId = videoId,
-                songTitle = songTitle,
-                streamProber = streamProber
-            )
-            if (fallbackStream != null) {
-                PlaybackDiagnostics.i(
-                    "NoLoginFallbackSUCCESS | title=\"${songTitle ?: "-"}\" | videoId=$videoId | " +
-                        "source=${fallbackStream.clientName} | mime=${fallbackStream.mimeType} | bitrate=${fallbackStream.bitrate}"
-                )
-                streamCache.put(videoId, fallbackStream)
-                return@withContext Result.success(fallbackStream)
             }
 
             val summary = failureReasons.joinToString(" | ").ifBlank {
