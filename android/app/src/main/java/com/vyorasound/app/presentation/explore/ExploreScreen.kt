@@ -84,11 +84,6 @@ fun ExploreScreen(
             ) {
                 Column {
                     Text(
-                        text = "TEMUKAN MUSIK",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = NexaColors.Primary
-                    )
-                    Text(
                         text = "Jelajahi",
                         style = MaterialTheme.typography.displaySmall,
                         color = NexaColors.TextPrimary
@@ -138,8 +133,8 @@ fun ExploreScreen(
                 item(key = "explore_empty") {
                     EmptyStateCard(
                         icon = Icons.Rounded.Explore,
-                        title = "Belum ada konten Jelajahi",
-                        subtitle = "Ketuk muat ulang untuk menampilkan lagu trending, tangga lagu, dan genre Indonesia.",
+                        title = "Belum ada konten",
+                        subtitle = "Muat ulang untuk mencoba lagi.",
                         actionLabel = "Muat Ulang",
                         onAction = { viewModel.loadExplore(isRefresh = true) }
                     )
@@ -151,8 +146,7 @@ fun ExploreScreen(
                     item(key = "explore_categories") {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             SectionHeader(
-                                title = "Kategori & Genre Musik",
-                                subtitle = "Musik Indonesia & Suasana"
+                                title = "Kategori & Genre Musik"
                             )
                             val chunked = feed.categories.chunked(2)
                             LazyRow(
@@ -179,8 +173,7 @@ fun ExploreScreen(
                     item(key = "explore_new_releases") {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             SectionHeader(
-                                title = "Rilisan Terbaru",
-                                subtitle = "Album & Single Baru"
+                                title = "Rilisan Terbaru"
                             )
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 20.dp),
@@ -205,8 +198,7 @@ fun ExploreScreen(
                     item(key = "explore_playlists") {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             SectionHeader(
-                                title = "Playlist Populer",
-                                subtitle = "Kurasi Pilihan"
+                                title = "Playlist Populer"
                             )
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 20.dp),
@@ -231,8 +223,7 @@ fun ExploreScreen(
                 if (chartList.isNotEmpty()) {
                     item(key = "explore_charts_header") {
                         SectionHeader(
-                            title = "Tangga Lagu & Trending",
-                            subtitle = "Paling Banyak Diputar"
+                            title = "Tangga Lagu & Trending"
                         )
                     }
                     itemsIndexed(
