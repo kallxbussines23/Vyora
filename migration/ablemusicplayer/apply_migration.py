@@ -57,23 +57,34 @@ def main() -> None:
         "app dependency list",
     )
     if "coreLibraryDesugaring(" not in gradle:
-        gradle = replace_once(
-            gradle,
-            "  implementation(libs.newpipe.extractor)\\n",
-            '  implementation(libs.newpipe.extractor)\\n  coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\\n',
-            "core library desugaring dependency",
+        lines = gradle.splitlines()
+        dependency_index = next(
+            (i for i, line in enumerate(lines) if "implementation(libs.newpipe.extractor)" in line),
+            None,
         )
+        if dependency_index is None:
+            raise SystemExit("Migration stopped: NewPipeExtractor dependency line was not found")
+        lines.insert(dependency_index + 1, '  coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")')
+        gradle = "\n".join(lines) + "\n"
+
     if "isCoreLibraryDesugaringEnabled = true" not in gradle:
-        android_start = gradle.find("android {")
-        if android_start < 0:
+        lines = gradle.splitlines()
+        android_index = next((i for i, line in enumerate(lines) if line.strip() == "android {"), None)
+        if android_index is None:
             raise SystemExit("Migration stopped: android Gradle block was not found")
-        compile_start = gradle.find("compileOptions {", android_start)
-        if compile_start >= 0:
-            insert_at = compile_start + len("compileOptions {")
-            gradle = gradle[:insert_at] + "\\n        isCoreLibraryDesugaringEnabled = true" + gradle[insert_at:]
+        compile_index = next(
+            (i for i in range(android_index + 1, len(lines)) if lines[i].strip() == "compileOptions {"),
+            None,
+        )
+        if compile_index is None:
+            lines[android_index + 1:android_index + 1] = [
+                "    compileOptions {",
+                "        isCoreLibraryDesugaringEnabled = true",
+                "    }",
+            ]
         else:
-            insert_at = android_start + len("android {")
-            gradle = gradle[:insert_at] + "\\n    compileOptions {\\n        isCoreLibraryDesugaringEnabled = true\\n    }" + gradle[insert_at:]
+            lines.insert(compile_index + 1, "        isCoreLibraryDesugaringEnabled = true")
+        gradle = "\n".join(lines) + "\n"
     gradle_file.write_text(gradle, encoding="utf-8")
 
     package = app / "src/main/java/com/vyorasound/app"
