@@ -120,7 +120,8 @@ fun NowPlayingScreen(
     onMoveQueueItem: (Int, Int) -> Unit,
     onOpenArtist: (Artist) -> Unit,
     onRetry: () -> Unit,
-    onSignInYouTube: (() -> Unit)? = null
+    onSignInYouTube: (() -> Unit)? = null,
+    onDownloadSong: (Song) -> Unit = {}
 ) {
     BackHandler(onBack = onClose)
 
@@ -616,60 +617,10 @@ fun NowPlayingScreen(
                     }
                 }
 
-                IconButton(
-                    onClick = {
-                        val selectedSong = song
-                        val downloadUrl = selectedSong?.downloadUrl
-                        if (selectedSong == null || downloadUrl.isNullOrBlank()) {
-                            showDownloadInfo = true
-                        } else {
-                            val uri = runCatching { Uri.parse(downloadUrl) }.getOrNull()
-                            if (uri?.scheme != "https" || uri.host.isNullOrBlank()) {
-                                showDownloadInfo = true
-                            } else {
-                                val fileName = URLUtil.guessFileName(downloadUrl, null, null)
-                                    .substringAfterLast('/')
-                                    .replace(Regex("[\\\\/:*?\\\"<>|]"), "_")
-                                    .ifBlank { "vyora-audio-" + selectedSong.id + ".audio" }
-                                val request = DownloadManager.Request(uri)
-                                    .setTitle(selectedSong.title)
-                                    .setDescription(selectedSong.artist)
-                                    .setNotificationVisibility(
-                                        DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
-                                    )
-                                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_MUSIC, fileName)
-                                    .setAllowedOverMetered(true)
-                                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
-                                if (manager == null) {
-                                    Toast.makeText(context, "Layanan unduhan tidak tersedia", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    runCatching { manager.enqueue(request) }
-                                        .onSuccess {
-                                            Toast.makeText(context, "Unduhan dimulai", Toast.LENGTH_SHORT).show()
-                                        }
-                                        .onFailure {
-                                            Toast.makeText(context, "Gagal memulai unduhan", Toast.LENGTH_SHORT).show()
-                                        }
-                                }
-                            }
-                        }
-                    },
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RectangleShape)
-                        .background(NexaColors.Glass)
-                        .testTag("now_playing_download")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Download,
-                        contentDescription = "Download lagu",
-                        tint = NexaColors.Primary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
+                IconButton(onClick = { onDownloadSong(song) }, modifier = Modifier.size(44.dp).clip(RectangleShape).background(NexaColors.Glass).testTag("now_playing_download")) {
+    Icon(imageVector = Icons.Rounded.Download, contentDescription = "Download lagu", tint = NexaColors.Primary, modifier = Modifier.size(22.dp))
+}
+Spacer(modifier = Modifier.height(8.dp))
         }
     }
 
