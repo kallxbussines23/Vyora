@@ -367,7 +367,8 @@ fun NexaAppShell(container: AppContainer) {
                     onMoveQueueItem = container.playerController::moveQueueItem,
                     onOpenArtist = onOpenArtist,
                     onRetry = container.playerController::retryCurrent,
-                    onSignInYouTube = { showYouTubeSignIn = true }
+                    onSignInYouTube = { showYouTubeSignIn = true },
+                    onDownloadSong = container.playerController::downloadSong
                 )
             }
 
