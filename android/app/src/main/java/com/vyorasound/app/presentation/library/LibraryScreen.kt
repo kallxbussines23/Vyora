@@ -56,6 +56,7 @@ import com.vyorasound.app.domain.model.Album
 import com.vyorasound.app.domain.model.Artist
 import com.vyorasound.app.domain.model.Playlist
 import com.vyorasound.app.domain.model.Song
+import com.vyorasound.app.player.OfflineTrack
 import com.vyorasound.app.presentation.components.NexaArtwork
 import com.vyorasound.app.presentation.components.SongRowItem
 import com.vyorasound.app.presentation.theme.EmptyStateCard
@@ -77,6 +78,9 @@ fun LibraryScreen(
     onOpenArtist: (Artist) -> Unit,
     onOpenPlaylist: (Playlist) -> Unit,
     onNavigateToSearch: () -> Unit,
+    offlineSongs: List<OfflineTrack>,
+    onPlayOfflineSong: (OfflineTrack, List<OfflineTrack>?) -> Unit,
+    onDeleteOfflineSong: (String) -> Unit,
     isYouTubeSignedIn: Boolean = false,
     onYouTubeAccountClick: (() -> Unit)? = null
 ) {
@@ -214,6 +218,7 @@ fun LibraryScreen(
                     LibraryTab.ALBUMS -> albums.size
                     LibraryTab.ARTISTS -> artists.size
                     LibraryTab.RECENT -> recentlyPlayed.size
+                    LibraryTab.OFFLINE -> offlineSongs.size
                 }
                 GlassPill(
                     selected = selectedTab == tab,
@@ -457,6 +462,71 @@ fun LibraryScreen(
                                                 maxLines = 1
                                             )
                                         }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                LibraryTab.OFFLINE -> {
+                    if (offlineSongs.isEmpty()) {
+                        item(key = "empty_offline") {
+                            EmptyStateCard(
+                                icon = Icons.Rounded.PlayArrow,
+                                title = "Belum ada Offline Music",
+                                subtitle = "Unduh lagu dari pemutar untuk menyimpannya di Vyora."
+                            )
+                        }
+                    } else {
+                        item(key = "offline_actions") {
+                            PlaybackActionBar(
+                                onPlayAll = { onPlayOfflineSong(offlineSongs.first(), offlineSongs) },
+                                onShuffleAll = {
+                                    val shuffled = offlineSongs.shuffled()
+                                    onPlayOfflineSong(shuffled.first(), shuffled)
+                                }
+                            )
+                        }
+                        items(offlineSongs, key = { "offline_" + it.song.id }) { track ->
+                            GlassCard(
+                                shape = RoundedCornerShape(18.dp),
+                                backgroundAlpha = 0.45f,
+                                onClick = { onPlayOfflineSong(track, offlineSongs) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    NexaArtwork(
+                                        url = track.song.thumbnailUrl,
+                                        contentDescription = track.song.title,
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.size(54.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = track.song.title,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = NexaColors.TextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = track.song.artist,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = NexaColors.TextSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    IconButton(onClick = { onDeleteOfflineSong(track.song.id) }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DeleteOutline,
+                                            contentDescription = "Hapus lagu offline",
+                                            tint = NexaColors.TextSecondary
+                                        )
                                     }
                                 }
                             }
