@@ -85,6 +85,16 @@ def main() -> None:
         else:
             lines.insert(compile_index + 1, "        isCoreLibraryDesugaringEnabled = true")
         gradle = "\n".join(lines) + "\n"
+    # NewPipeExtractor v0.27.x is compiled for Java 17 and contains a Java record.
+    # Keep the Android app bytecode target aligned so D8 does not try to record-desugar
+    # the Java 17 dependency as if it were a Java 11 artifact.
+    gradle = gradle.replace(
+        "sourceCompatibility = JavaVersion.VERSION_11",
+        "sourceCompatibility = JavaVersion.VERSION_17",
+    ).replace(
+        "targetCompatibility = JavaVersion.VERSION_11",
+        "targetCompatibility = JavaVersion.VERSION_17",
+    )
     gradle_file.write_text(gradle, encoding="utf-8")
 
     # Use the supported AGP replacement for full-classpath dexing transforms.
