@@ -93,6 +93,7 @@ fun NexaAppShell(container: AppContainer) {
 
     val playerState by container.playerController.uiState.collectAsStateWithLifecycle()
     val offlineSongs by container.playerController.offlineSongs.collectAsStateWithLifecycle()
+    val downloadProgress by container.playerController.downloadProgress.collectAsStateWithLifecycle()
     val savedPlaylists by container.libraryRepository.savedPlaylists.collectAsStateWithLifecycle(initialValue = emptyList())
     val likedSongs by container.libraryRepository.likedSongs.collectAsStateWithLifecycle(initialValue = emptyList())
     val isYouTubeSignedIn by container.youTubeSessionManager.isSignedIn.collectAsStateWithLifecycle()
@@ -251,6 +252,7 @@ fun NexaAppShell(container: AppContainer) {
                             }
                         },
                         offlineSongs = offlineSongs,
+                        downloadProgress = downloadProgress,
                         onPlayOfflineSong = container.playerController::playOfflineSong,
                         onDeleteOfflineSong = container.playerController::deleteOfflineSong,
                         isYouTubeSignedIn = isYouTubeSignedIn,
