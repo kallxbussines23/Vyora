@@ -70,6 +70,12 @@ jobs:
           sed -n '1,120p' "$APP_FILE"
           echo "=== Resolver references ==="
           grep -R -n "StreamResolver" "$VYORA_PROJECT_ROOT/app/src/main/java/com/vyorasound/app" || true
+          echo "=== InnerTubeMusicRepository.kt ==="
+          sed -n '1,180p' "$VYORA_PROJECT_ROOT/app/src/main/java/com/vyorasound/app/repository/InnerTubeMusicRepository.kt"
+          echo "=== Playback stream method locations ==="
+          grep -n -E "getPlaybackStream|PlaybackStream|PlayerResponse|ensureVisitorData" "$VYORA_PROJECT_ROOT/app/src/main/java/com/vyorasound/app/repository/InnerTubeMusicRepository.kt" || true
+          echo "=== PlaybackStream model ==="
+          grep -n -A24 "data class PlaybackStream" "$VYORA_PROJECT_ROOT/app/src/main/java/com/vyorasound/app/domain/model/MusicModels.kt" || true
 
       - name: Apply AbleMusicPlayer-style streaming integration
         run: |
