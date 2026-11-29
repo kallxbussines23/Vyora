@@ -130,6 +130,8 @@ dependencies {
   implementation(libs.media3.session)
   implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
+  // AbleMusicPlayer-style extraction via NewPipeExtractor.
+  implementation(libs.newpipe.extractor)
   coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)
