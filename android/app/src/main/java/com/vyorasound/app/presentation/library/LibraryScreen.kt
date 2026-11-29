@@ -34,6 +34,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -57,6 +58,7 @@ import com.vyorasound.app.domain.model.Artist
 import com.vyorasound.app.domain.model.Playlist
 import com.vyorasound.app.domain.model.Song
 import com.vyorasound.app.player.OfflineTrack
+import com.vyorasound.app.player.OfflineDownloadProgress
 import com.vyorasound.app.presentation.components.NexaArtwork
 import com.vyorasound.app.presentation.components.SongRowItem
 import com.vyorasound.app.presentation.theme.EmptyStateCard
@@ -79,6 +81,7 @@ fun LibraryScreen(
     onOpenPlaylist: (Playlist) -> Unit,
     onNavigateToSearch: () -> Unit,
     offlineSongs: List<OfflineTrack>,
+    downloadProgress: List<OfflineDownloadProgress> = emptyList(),
     onPlayOfflineSong: (OfflineTrack, List<OfflineTrack>?) -> Unit,
     onDeleteOfflineSong: (String) -> Unit,
     isYouTubeSignedIn: Boolean = false,
@@ -470,6 +473,46 @@ fun LibraryScreen(
                 }
 
                 LibraryTab.OFFLINE -> {
+                    if (downloadProgress.isNotEmpty()) {
+                        item(key = "offline_downloads_header") {
+                            Text(
+                                text = "Sedang Diunduh",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = NexaColors.TextPrimary,
+                                modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                            )
+                        }
+                        items(downloadProgress, key = { "download_" + it.song.id }) { task ->
+                            GlassCard(shape = RoundedCornerShape(18.dp), backgroundAlpha = 0.45f) {
+                                Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                                    Text(
+                                        text = task.song.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = NexaColors.TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = when {
+                                            task.totalBytes == -2L -> "Unduhan gagal"
+                                            task.totalBytes > 0L -> "${(task.progress * 100).toInt()}% • ${formatDownloadSize(task.downloadedBytes)} / ${formatDownloadSize(task.totalBytes)}"
+                                            task.downloadedBytes > 0L -> "${formatDownloadSize(task.downloadedBytes)} • Mengunduh"
+                                            else -> "Menyiapkan unduhan…"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = NexaColors.TextSecondary,
+                                        modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
+                                    )
+                                    LinearProgressIndicator(
+                                        progress = { task.progress },
+                                        modifier = Modifier.fillMaxWidth().height(5.dp),
+                                        color = NexaColors.Primary,
+                                        trackColor = NexaColors.GlassBorder
+                                    )
+                                }
+                            }
+                        }
+                    }
                     if (offlineSongs.isEmpty()) {
                         item(key = "empty_offline") {
                             EmptyStateCard(
@@ -617,4 +660,10 @@ private fun PlaybackActionBar(
             Text("Acak")
         }
     }
+}
+
+
+private fun formatDownloadSize(bytes: Long): String {
+    val mb = bytes / (1024f * 1024f)
+    return if (mb >= 100f) "${mb.toInt()} MB" else String.format(java.util.Locale.US, "%.1f MB", mb)
 }
