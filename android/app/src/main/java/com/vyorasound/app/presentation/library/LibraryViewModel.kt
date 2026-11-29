@@ -20,7 +20,8 @@ enum class LibraryTab(val label: String) {
     PLAYLISTS("Playlist"),
     ALBUMS("Album"),
     ARTISTS("Artis"),
-    RECENT("Baru Diputar")
+    RECENT("Baru Diputar"),
+    OFFLINE("Offline Music")
 }
 
 class LibraryViewModel(
