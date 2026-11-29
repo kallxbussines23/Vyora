@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">VYORA</string>
+    <string name="nav_home">Beranda</string>
+    <string name="nav_explore">Jelajahi</string>
+    <string name="nav_search">Cari</string>
+    <string name="nav_library">Pustaka</string>
+    <string name="search_hint">Cari lagu, artis, album, playlist…</string>
+    <string name="now_playing">Sedang Diputar</string>
+    <string name="up_next">Berikutnya</string>
+    <string name="queue">Antrean</string>
+    <string name="retry">Coba Lagi</string>
+</resources>
