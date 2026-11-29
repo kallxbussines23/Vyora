@@ -2,6 +2,7 @@
 from __future__ import annotations
 import argparse
 import shutil
+import re
 from pathlib import Path
 
 
@@ -55,6 +56,24 @@ def main() -> None:
         "  implementation(libs.okhttp)\n  // AbleMusicPlayer-style extraction via NewPipeExtractor.\n  implementation(libs.newpipe.extractor)\n",
         "app dependency list",
     )
+    if "coreLibraryDesugaring(" not in gradle:
+        gradle = replace_once(
+            gradle,
+            "  implementation(libs.newpipe.extractor)\n",
+            "  implementation(libs.newpipe.extractor)\n  coreLibraryDesugaring(\\"com.android.tools:desugar_jdk_libs:2.1.5\\")\n",
+            "core library desugaring dependency",
+        )
+    if "isCoreLibraryDesugaringEnabled = true" not in gradle:
+        android_match = re.search(r"android\\s*\\{", gradle)
+        if not android_match:
+            raise SystemExit("Migration stopped: android Gradle block was not found")
+        compile_match = re.search(r"compileOptions\\s*\\{", gradle[android_match.end():])
+        if compile_match:
+            insert_at = android_match.end() + compile_match.end()
+            gradle = gradle[:insert_at] + "\\n        isCoreLibraryDesugaringEnabled = true" + gradle[insert_at:]
+        else:
+            insert_at = android_match.end()
+            gradle = gradle[:insert_at] + "\\n    compileOptions {\\n        isCoreLibraryDesugaringEnabled = true\\n    }" + gradle[insert_at:]
     gradle_file.write_text(gradle, encoding="utf-8")
 
     package = app / "src/main/java/com/vyorasound/app"

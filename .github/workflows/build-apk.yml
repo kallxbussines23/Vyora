@@ -69,6 +69,21 @@ jobs:
             --resolver-source "$GITHUB_WORKSPACE/migration/ablemusicplayer/AbleStyleStreamResolver.kt" \
             --notice-source "$GITHUB_WORKSPACE/migration/ablemusicplayer/THIRD_PARTY_NOTICES.md"
 
+      - name: Generate CI debug signing keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$VYORA_PROJECT_ROOT"
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \\
+              -keystore debug.keystore \\
+              -storepass android \\
+              -alias androiddebugkey \\
+              -keypass android \\
+              -keyalg RSA -keysize 2048 -validity 10000 \\
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - name: Build debug APK
         shell: bash
         run: |
