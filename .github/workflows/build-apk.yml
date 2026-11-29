@@ -7,10 +7,9 @@ on:
     paths:
       - "migration/ablemusicplayer/**"
       - ".github/workflows/build-apk.yml"
-      - "nexa-music-nov-21-2026-10-08-24-pm.zip"
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   ANDROID_HOME: /usr/local/lib/android/sdk
@@ -52,22 +51,38 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Extract VYORA source archive
+      - name: Prepare persistent VYORA source
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$GITHUB_WORKSPACE/.build-source"
-          python3 -m zipfile -e "$GITHUB_WORKSPACE/nexa-music-nov-21-2026-10-08-24-pm.zip" "$GITHUB_WORKSPACE/.build-source"
-          PROJECT_ROOT="$(find "$GITHUB_WORKSPACE/.build-source" -type f -path '*/app/build.gradle.kts' -print -quit | xargs -r dirname | xargs -r dirname)"
-          test -n "$PROJECT_ROOT"
-          echo "VYORA_PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
+          if [ ! -f "$GITHUB_WORKSPACE/android/app/build.gradle.kts" ]; then
+            ARCHIVE="$GITHUB_WORKSPACE/nexa-music-nov-21-2026-10-08-24-pm.zip"
+            test -f "$ARCHIVE"
+            mkdir -p "$GITHUB_WORKSPACE/.build-source"
+            python3 -m zipfile -e "$ARCHIVE" "$GITHUB_WORKSPACE/.build-source"
+            PROJECT_ROOT="$(find "$GITHUB_WORKSPACE/.build-source" -type f -path '*/app/build.gradle.kts' -print -quit | xargs -r dirname | xargs -r dirname)"
+            test -n "$PROJECT_ROOT"
+            mkdir -p "$GITHUB_WORKSPACE/android"
+            cp -a "$PROJECT_ROOT/." "$GITHUB_WORKSPACE/android/"
+          fi
+          echo "VYORA_PROJECT_ROOT=$GITHUB_WORKSPACE/android" >> "$GITHUB_ENV"
 
       - name: Apply AbleMusicPlayer-style streaming integration
+        run: python3 migration/ablemusicplayer/apply_migration.py --source-root "$VYORA_PROJECT_ROOT" --resolver-source "$GITHUB_WORKSPACE/migration/ablemusicplayer/AbleStyleStreamResolver.kt" --notice-source "$GITHUB_WORKSPACE/migration/ablemusicplayer/THIRD_PARTY_NOTICES.md"
+
+      - name: Remove obsolete source archive and persist project
+        shell: bash
         run: |
-          python3 migration/ablemusicplayer/apply_migration.py \
-            --source-root "$VYORA_PROJECT_ROOT" \
-            --resolver-source "$GITHUB_WORKSPACE/migration/ablemusicplayer/AbleStyleStreamResolver.kt" \
-            --notice-source "$GITHUB_WORKSPACE/migration/ablemusicplayer/THIRD_PARTY_NOTICES.md"
+          set -euo pipefail
+          rm -f "$GITHUB_WORKSPACE/nexa-music-nov-21-2026-10-08-24-pm.zip"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android
+          git add -u
+          if ! git diff --cached --quiet; then
+            git commit -m "Persist VYORA Android source and remove bootstrap archive"
+            git push origin HEAD:main
+          fi
 
       - name: Generate CI debug signing keystore
         shell: bash
@@ -88,6 +103,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: VYORA-debug-apk-ablemusicplayer
-          path: .build-source/**/app/build/outputs/apk/debug/*.apk
+          path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
