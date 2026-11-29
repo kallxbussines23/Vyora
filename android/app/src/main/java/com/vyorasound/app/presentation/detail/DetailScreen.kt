@@ -222,7 +222,7 @@ fun DetailScreen(
                             if (artist.albums.isNotEmpty()) {
                                 item(key = "artist_albums") {
                                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        SectionHeader(title = "Albums")
+                                        SectionHeader(title = "Album")
                                         LazyRow(
                                             contentPadding = PaddingValues(horizontal = 20.dp),
                                             horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -362,8 +362,8 @@ fun DetailScreen(
                                 item {
                                     EmptyStateCard(
                                         icon = Icons.Rounded.MusicNote,
-                                        title = "Playlist masih kosong",
-                                        subtitle = "Gunakan menu titik tiga pada lagu mana saja untuk menambahkannya ke playlist ini."
+                                        title = "Playlist kosong",
+                                        subtitle = "Tambahkan lagu lewat menu ⋮."
                                     )
                                 }
                             } else {
@@ -408,7 +408,7 @@ fun DetailScreen(
                                                 )
                                                 Spacer(modifier = Modifier.width(8.dp))
                                             }
-                                            Text("Muat lagu lainnya")
+                                            Text("Muat lagi")
                                         }
                                     }
                                 }
