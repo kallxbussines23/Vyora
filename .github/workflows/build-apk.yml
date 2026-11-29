@@ -62,6 +62,15 @@ jobs:
           test -n "$PROJECT_ROOT"
           echo "VYORA_PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
 
+      - name: Inspect extracted resolver wiring
+        shell: bash
+        run: |
+          APP_FILE="$VYORA_PROJECT_ROOT/app/src/main/java/com/vyorasound/app/VyoraApplication.kt"
+          echo "=== VyoraApplication.kt ==="
+          sed -n '1,120p' "$APP_FILE"
+          echo "=== Resolver references ==="
+          grep -R -n "StreamResolver" "$VYORA_PROJECT_ROOT/app/src/main/java/com/vyorasound/app" || true
+
       - name: Apply AbleMusicPlayer-style streaming integration
         run: |
           python3 migration/ablemusicplayer/apply_migration.py \
