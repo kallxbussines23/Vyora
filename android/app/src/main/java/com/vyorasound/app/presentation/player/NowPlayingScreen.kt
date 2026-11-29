@@ -1,6 +1,12 @@
 package com.vyorasound.app.presentation.player
 
+import android.app.DownloadManager
+import android.content.Context
+import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.webkit.URLUtil
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -75,9 +81,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RectangleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,6 +125,7 @@ fun NowPlayingScreen(
     BackHandler(onBack = onClose)
 
     val song = playerState.currentSong
+    val context = LocalContext.current
     var showQueueSheet by remember { mutableStateOf(false) }
     var showLyricsSheet by remember { mutableStateOf(false) }
     var showDownloadInfo by remember { mutableStateOf(false) }
@@ -609,7 +617,43 @@ fun NowPlayingScreen(
                 }
 
                 IconButton(
-                    onClick = { showDownloadInfo = true },
+                    onClick = {
+                        val selectedSong = song
+                        val downloadUrl = selectedSong?.downloadUrl
+                        if (selectedSong == null || downloadUrl.isNullOrBlank()) {
+                            showDownloadInfo = true
+                        } else {
+                            val uri = runCatching { Uri.parse(downloadUrl) }.getOrNull()
+                            if (uri?.scheme != "https" || uri.host.isNullOrBlank()) {
+                                showDownloadInfo = true
+                            } else {
+                                val fileName = URLUtil.guessFileName(downloadUrl, null, null)
+                                    .substringAfterLast('/')
+                                    .replace(Regex("[\\\\/:*?\\\"<>|]"), "_")
+                                    .ifBlank { "vyora-audio-" + selectedSong.id + ".audio" }
+                                val request = DownloadManager.Request(uri)
+                                    .setTitle(selectedSong.title)
+                                    .setDescription(selectedSong.artist)
+                                    .setNotificationVisibility(
+                                        DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                                    )
+                                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_MUSIC, fileName)
+                                    .setAllowedOverMetered(true)
+                                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+                                if (manager == null) {
+                                    Toast.makeText(context, "Layanan unduhan tidak tersedia", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    runCatching { manager.enqueue(request) }
+                                        .onSuccess {
+                                            Toast.makeText(context, "Unduhan dimulai", Toast.LENGTH_SHORT).show()
+                                        }
+                                        .onFailure {
+                                            Toast.makeText(context, "Gagal memulai unduhan", Toast.LENGTH_SHORT).show()
+                                        }
+                                }
+                            }
+                        }
+                    },
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RectangleShape)
@@ -638,7 +682,7 @@ fun NowPlayingScreen(
             },
             text = {
                 Text(
-                    "Lagu ini berasal dari YouTube Music dan saat ini hanya tersedia untuk streaming. Download otomatis akan aktif jika sumber menyediakan unduhan resmi untuk lagu ini.",
+                    "Sumber lagu ini belum menyediakan tautan unduhan resmi. Lagu yang hanya tersedia untuk streaming tidak bisa disimpan sebagai file offline.",
                     color = NexaColors.TextSecondary,
                     style = MaterialTheme.typography.bodySmall
                 )
