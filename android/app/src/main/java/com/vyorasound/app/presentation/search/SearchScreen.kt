@@ -109,11 +109,6 @@ fun SearchScreen(
         ) {
             Column {
                 Text(
-                    text = "VYORA PENCARIAN",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = NexaColors.Primary
-                )
-                Text(
                     text = "Cari Musik",
                     style = MaterialTheme.typography.displaySmall,
                     color = NexaColors.TextPrimary
@@ -129,7 +124,7 @@ fun SearchScreen(
                     onValueChange = viewModel::onQueryChange,
                     placeholder = {
                         Text(
-                            text = "Cari lagu, artis Indonesia atau dunia…",
+                            text = "Lagu atau artis",
                             color = NexaColors.TextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -213,7 +208,7 @@ fun SearchScreen(
                     item(key = "quick_chips") {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
-                                text = "Populer di Indonesia",
+                                text = "Coba cari",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = NexaColors.TextPrimary
                             )
@@ -244,8 +239,8 @@ fun SearchScreen(
                         item(key = "history_empty") {
                             EmptyStateCard(
                                 icon = Icons.Rounded.Search,
-                                title = "Temukan lagu favoritmu",
-                                subtitle = "Cari lagu Indonesia seperti Hindia, Bernadya, Nadin Amizah, atau musik internasional favoritmu."
+                                title = "Mulai pencarian",
+                                subtitle = "Masukkan judul lagu atau nama artis."
                             )
                         }
                     } else {
@@ -258,12 +253,12 @@ fun SearchScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Riwayat Pencarian",
+                                    text = "Terakhir dicari",
                                     style = MaterialTheme.typography.titleLarge,
                                     color = NexaColors.TextPrimary
                                 )
                                 TextButton(onClick = viewModel::clearHistory) {
-                                    Text("Hapus semua", color = NexaColors.Primary)
+                                    Text("Hapus", color = NexaColors.Primary)
                                 }
                             }
                         }
@@ -476,8 +471,8 @@ fun SearchScreen(
                     item(key = "search_empty") {
                         EmptyStateCard(
                             icon = Icons.Rounded.SearchOff,
-                            title = "Tidak ada hasil ditemukan",
-                            subtitle = "Coba kata kunci lain atau ubah tab kategori di atas."
+                            title = "Tidak ditemukan",
+                            subtitle = "Coba kata kunci lain."
                         )
                     }
                 }
@@ -573,7 +568,7 @@ fun SearchScreen(
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                     }
-                                    Text("Muat hasil lainnya")
+                                    Text("Muat lagi")
                                 }
                             }
                         }
