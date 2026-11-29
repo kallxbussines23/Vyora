@@ -18,6 +18,15 @@ data class OfflineTrack(
     val filePath: String
 )
 
+data class OfflineDownloadProgress(
+    val song: Song,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = -1L
+) {
+    val progress: Float
+        get() = if (totalBytes > 0L) (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f
+}
+
 class OfflineMusicStore(context: Context) {
     private val appContext = context.applicationContext
     private val directory = File(appContext.filesDir, "offline_music").apply { mkdirs() }
@@ -26,7 +35,7 @@ class OfflineMusicStore(context: Context) {
     private val mutableTracks = MutableStateFlow(loadTracks())
     val tracks: StateFlow<List<OfflineTrack>> = mutableTracks.asStateFlow()
 
-    suspend fun download(song: Song, url: String, mimeHint: String?, userAgent: String?): OfflineTrack =
+    suspend fun download(\n        song: Song,\n        url: String,\n        mimeHint: String?,\n        userAgent: String?,\n        onProgress: (Long, Long) -> Unit = { _, _ -> }\n    ): OfflineTrack =
         withContext(Dispatchers.IO) {
             val connection = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20000
@@ -60,8 +69,19 @@ class OfflineMusicStore(context: Context) {
                 val destination = File(directory, key + extension)
                 val temporary = File(directory, key + extension + ".part")
 
+                val totalBytes = connection.contentLengthLong
+                var downloadedBytes = 0L
+                onProgress(0L, totalBytes)
                 connection.inputStream.use { input ->
-                    temporary.outputStream().buffered().use { output -> input.copyTo(output) }
+                    temporary.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        var count: Int
+                        while (input.read(buffer).also { count = it } != -1) {
+                            output.write(buffer, 0, count)
+                            downloadedBytes += count
+                            onProgress(downloadedBytes, totalBytes)
+                        }
+                    }
                 }
                 require(temporary.length() > 0L) { "File unduhan kosong." }
                 directory.listFiles()
