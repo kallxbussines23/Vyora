@@ -60,7 +60,7 @@ def main() -> None:
         gradle = replace_once(
             gradle,
             "  implementation(libs.newpipe.extractor)\\n",
-            "  implementation(libs.newpipe.extractor)\\n  coreLibraryDesugaring(\\"com.android.tools:desugar_jdk_libs:2.1.5\\")\\n",
+            '  implementation(libs.newpipe.extractor)\\n  coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\\n',
             "core library desugaring dependency",
         )
     if "isCoreLibraryDesugaringEnabled = true" not in gradle:
