@@ -87,13 +87,17 @@ def main() -> None:
         gradle = "\n".join(lines) + "\n"
     gradle_file.write_text(gradle, encoding="utf-8")
 
-    # Work around D8's global-synthetics failure while dexing NewPipeExtractor.
+    # Use the supported AGP replacement for full-classpath dexing transforms.
     properties_file = root / "gradle.properties"
     properties = properties_file.read_text(encoding="utf-8") if properties_file.exists() else ""
-    property_line = "android.enableDexingArtifactTransform=false"
+    properties = properties.replace(
+        "android.enableDexingArtifactTransform=false",
+        "android.useFullClasspathForDexingTransform=true",
+    )
+    property_line = "android.useFullClasspathForDexingTransform=true"
     if property_line not in properties:
         properties = properties.rstrip() + ("\n" if properties.strip() else "") + property_line + "\n"
-        properties_file.write_text(properties, encoding="utf-8")
+    properties_file.write_text(properties, encoding="utf-8")
 
     package = app / "src/main/java/com/vyorasound/app"
     repo_file = package / "repository/InnerTubeMusicRepository.kt"
