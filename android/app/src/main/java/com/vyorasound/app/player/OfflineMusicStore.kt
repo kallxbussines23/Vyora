@@ -35,7 +35,13 @@ class OfflineMusicStore(context: Context) {
     private val mutableTracks = MutableStateFlow(loadTracks())
     val tracks: StateFlow<List<OfflineTrack>> = mutableTracks.asStateFlow()
 
-    suspend fun download(\n        song: Song,\n        url: String,\n        mimeHint: String?,\n        userAgent: String?,\n        onProgress: (Long, Long) -> Unit = { _, _ -> }\n    ): OfflineTrack =
+    suspend fun download(
+        song: Song,
+        url: String,
+        mimeHint: String?,
+        userAgent: String?,
+        onProgress: (Long, Long) -> Unit = { _, _ -> }
+    ): OfflineTrack =
         withContext(Dispatchers.IO) {
             val connection = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20000
