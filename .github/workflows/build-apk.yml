@@ -70,18 +70,14 @@ jobs:
       - name: Apply AbleMusicPlayer-style streaming integration
         run: python3 migration/ablemusicplayer/apply_migration.py --source-root "$VYORA_PROJECT_ROOT" --resolver-source "$GITHUB_WORKSPACE/migration/ablemusicplayer/AbleStyleStreamResolver.kt" --notice-source "$GITHUB_WORKSPACE/migration/ablemusicplayer/THIRD_PARTY_NOTICES.md"
 
-      - name: Remove obsolete source archive and persist project
+      - name: Verify persistent source and ensure bootstrap archive is absent
         shell: bash
         run: |
           set -euo pipefail
-          rm -f "$GITHUB_WORKSPACE/nexa-music-nov-21-2026-10-08-24-pm.zip"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add android
-          git add -u
-          if ! git diff --cached --quiet; then
-            git commit -m "Persist VYORA Android source and remove bootstrap archive"
-            git push origin HEAD:main
+          test -f "$VYORA_PROJECT_ROOT/app/build.gradle.kts"
+          if [ -f "$GITHUB_WORKSPACE/nexa-music-nov-21-2026-10-08-24-pm.zip" ]; then
+            echo "Obsolete bootstrap archive is still present in the repository."
+            exit 1
           fi
 
       - name: Generate CI debug signing keystore
