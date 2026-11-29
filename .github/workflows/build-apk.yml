@@ -76,6 +76,8 @@ jobs:
           grep -n -E "getPlaybackStream|PlaybackStream|PlayerResponse|ensureVisitorData" "$VYORA_PROJECT_ROOT/app/src/main/java/com/vyorasound/app/repository/InnerTubeMusicRepository.kt" || true
           echo "=== PlaybackStream model ==="
           grep -n -A24 "data class PlaybackStream" "$VYORA_PROJECT_ROOT/app/src/main/java/com/vyorasound/app/domain/model/MusicModels.kt" || true
+          echo "=== getPlaybackStream implementation ==="
+          sed -n '390,565p' "$VYORA_PROJECT_ROOT/app/src/main/java/com/vyorasound/app/repository/InnerTubeMusicRepository.kt"
 
       - name: Apply AbleMusicPlayer-style streaming integration
         run: |
