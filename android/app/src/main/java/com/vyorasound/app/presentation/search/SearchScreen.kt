@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.RectangleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -113,8 +114,8 @@ fun SearchScreen(
             }
 
             GlassCard(
-                shape = RoundedCornerShape(22.dp),
-                backgroundAlpha = 0.72f
+                shape = RectangleShape,
+                backgroundAlpha = 1f
             ) {
                 OutlinedTextField(
                     value = uiState.query,
@@ -156,6 +157,7 @@ fun SearchScreen(
                             viewModel.submitSearch()
                         }
                     ),
+                    shape = RectangleShape,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color.Transparent,
                         unfocusedBorderColor = Color.Transparent,
@@ -514,7 +516,7 @@ fun SearchScreen(
                                         containerColor = NexaColors.GlassStrong,
                                         contentColor = NexaColors.Primary
                                     ),
-                                    shape = RoundedCornerShape(50)
+                                    shape = RectangleShape
                                 ) {
                                     if (uiState.isLoadingMore) {
                                         CircularProgressIndicator(
@@ -551,7 +553,7 @@ private fun SearchFilterChip(
     androidx.compose.material3.Surface(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
+        shape = RectangleShape,
         color = container,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
