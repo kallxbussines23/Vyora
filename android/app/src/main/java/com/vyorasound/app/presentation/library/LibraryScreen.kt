@@ -150,12 +150,7 @@ fun LibraryScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "KOLEKSI VYORA",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = NexaColors.Primary
-                )
-                Text(
-                    text = "Pustaka Kamu",
+                    text = "Pustaka",
                     style = MaterialTheme.typography.displaySmall,
                     color = NexaColors.TextPrimary
                 )
@@ -200,7 +195,7 @@ fun LibraryScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
-                        contentDescription = "Create playlist",
+                        contentDescription = "Buat playlist",
                         tint = NexaColors.Primary
                     )
                 }
@@ -246,7 +241,7 @@ fun LibraryScreen(
                             EmptyStateCard(
                                 icon = Icons.Rounded.Favorite,
                                 title = "Belum ada lagu disukai",
-                                subtitle = "Ketuk ikon hati pada lagu favoritmu untuk menyimpannya di sini.",
+                                subtitle = "Simpan lagu dengan ikon hati.",
                                 actionLabel = "Cari musik",
                                 onAction = onNavigateToSearch
                             )
@@ -283,8 +278,8 @@ fun LibraryScreen(
                         item(key = "empty_playlists") {
                             EmptyStateCard(
                                 icon = Icons.Rounded.PlaylistPlay,
-                                title = "Belum ada playlist tersimpan",
-                                subtitle = "Buat playlist sendiri dengan tombol + atau simpan playlist dari Jelajahi.",
+                                title = "Belum ada playlist",
+                                subtitle = "Buat playlist dengan tombol +.",
                                 actionLabel = "Buat playlist",
                                 onAction = { showCreateDialog = true }
                             )
@@ -352,7 +347,7 @@ fun LibraryScreen(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Rounded.DeleteOutline,
-                                                contentDescription = "Delete playlist",
+                                                contentDescription = "Hapus playlist",
                                                 tint = NexaColors.TextSecondary
                                             )
                                         }
@@ -368,8 +363,8 @@ fun LibraryScreen(
                         item(key = "empty_albums") {
                             EmptyStateCard(
                                 icon = Icons.Rounded.Album,
-                                title = "Belum ada album tersimpan",
-                                subtitle = "Buka halaman album dan ketuk Simpan untuk menambahkannya ke pustaka.",
+                                title = "Belum ada album",
+                                subtitle = "Simpan album dari halamannya.",
                                 actionLabel = "Temukan album",
                                 onAction = onNavigateToSearch
                             )
@@ -421,8 +416,8 @@ fun LibraryScreen(
                         item(key = "empty_artists") {
                             EmptyStateCard(
                                 icon = Icons.Rounded.Person,
-                                title = "Belum ada artis diikuti",
-                                subtitle = "Simpan artis dari halaman profil mereka untuk akses cepat.",
+                                title = "Belum mengikuti artis",
+                                subtitle = "Ikuti artis dari profilnya.",
                                 actionLabel = "Cari artis",
                                 onAction = onNavigateToSearch
                             )
@@ -475,7 +470,7 @@ fun LibraryScreen(
                             EmptyStateCard(
                                 icon = Icons.Rounded.History,
                                 title = "Belum ada riwayat putar",
-                                subtitle = "Lagu yang kamu dengarkan akan otomatis muncul di sini."
+                                subtitle = "Lagu yang diputar muncul di sini."
                             )
                         }
                     } else {
