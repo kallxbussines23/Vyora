@@ -4,19 +4,21 @@ VYORA is an Android music discovery and playback app.
 
 ## Data and playback architecture
 
-- **Metadata and discovery:** YouTube Music InnerTube. This supplies search, home feeds, artists, albums, playlists, artwork, and track metadata.
-- **Audio URL extraction:** yt-dlp only, through the Android yt-dlp runtime. InnerTube Player responses are not used to resolve audio URLs.
-- **PO token:** the in-app BotGuard WebView provider generates a session-bound Web PO token from the current InnerTube `visitorData`; yt-dlp receives it as an `mweb` GVS token.
+- **Metadata and discovery:** YouTube Music InnerTube supplies search, home feeds, artists, albums, playlists, artwork, and track metadata.
+- **Audio URL extraction:** NewPipeExtractor is the primary resolver, using the progressive audio extraction approach adapted from AbleMusicPlayer. If it cannot resolve a playable progressive URL, VYORA falls back to its existing yt-dlp Android resolver.
 - **Playback:** AndroidX Media3 ExoPlayer handles streaming, queue, background playback, and media notifications.
+- **User interface:** VYORA keeps its own interface; the streaming integration does not import AbleMusicPlayer screens.
 
-There are no Piped or Invidious playback fallbacks. If yt-dlp or BotGuard cannot resolve a stream, playback reports the extraction error rather than silently switching to another audio source.
+The resolver only hands direct progressive audio URLs to Media3. It does not treat HLS/DASH manifests as ordinary audio files.
 
 ## Build
 
-Open the project in Android Studio and allow Gradle sync to complete. The project uses Android SDK 36 and requires the Android NDK/native runtime artifacts brought in by the yt-dlp Android dependency. The app's package ID is `com.vyorasound.app`.
+Open **Actions → VYORA Android APK → Run workflow**. The workflow extracts the source archive, applies the NewPipeExtractor integration, and builds a debug APK. The artifact is named `VYORA-debug-apk-ablemusicplayer`.
 
-## Notes
+The app package ID is `com.vyorasound.app`. The build uses Android SDK 36 and JDK 17.
 
-- YouTube's InnerTube and BotGuard interfaces are undocumented and may change. PO token generation is best-effort and does not guarantee that YouTube will serve every stream or remove all bot checks.
-- The `youtubedl-android` runtime is distributed under GPL-3.0. Review its license obligations before redistributing builds.
-- Use the app only for content you are authorized to access and play, and follow the applicable YouTube terms.
+## Licensing and service notes
+
+NewPipeExtractor, AbleMusicPlayer, and the retained yt-dlp Android fallback are GPL-3.0 components or projects. See `THIRD_PARTY_NOTICES.md` and upstream license files before redistributing builds.
+
+YouTube interfaces are undocumented and may change. Use the app only for content you are authorized to access and follow applicable service terms.
