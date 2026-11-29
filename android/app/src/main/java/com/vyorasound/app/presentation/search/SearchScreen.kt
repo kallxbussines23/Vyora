@@ -109,7 +109,7 @@ fun SearchScreen(
         ) {
             Column {
                 Text(
-                    text = "Cari Musik",
+                    text = "Cari",
                     style = MaterialTheme.typography.displaySmall,
                     color = NexaColors.TextPrimary
                 )
@@ -124,7 +124,7 @@ fun SearchScreen(
                     onValueChange = viewModel::onQueryChange,
                     placeholder = {
                         Text(
-                            text = "Lagu atau artis",
+                            text = "Lagu, artis, album…",
                             color = NexaColors.TextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -177,23 +177,18 @@ fun SearchScreen(
         LazyRow(
             contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(bottom = 8.dp)
+            modifier = Modifier.padding(bottom = 10.dp)
         ) {
             items(filterTabs, key = { it.name }) { filter ->
-                GlassPill(
+                SearchFilterChip(
+                    label = filter.label,
                     selected = uiState.selectedFilter == filter,
                     onClick = {
                         keyboard?.hide()
                         viewModel.selectFilter(filter)
                     },
                     modifier = Modifier.testTag("search_tab_${filter.name.lowercase()}")
-                ) {
-                    Text(
-                        text = filter.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (uiState.selectedFilter == filter) NexaColors.Primary else NexaColors.TextSecondary
-                    )
-                }
+                )
             }
         }
 
@@ -208,15 +203,15 @@ fun SearchScreen(
                     item(key = "quick_chips") {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
-                                text = "Coba cari",
+                                text = "Tren",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = NexaColors.TextPrimary
                             )
-                            FlowRow(
+                            LazyRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                contentPadding = PaddingValues(end = 4.dp)
                             ) {
-                                IndonesianDiscovery.searchQuickChips.forEach { chipQuery ->
+                                items(IndonesianDiscovery.searchQuickChips) { chipQuery ->
                                     GlassPill(
                                         selected = false,
                                         onClick = {
@@ -227,7 +222,8 @@ fun SearchScreen(
                                         Text(
                                             text = chipQuery,
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = NexaColors.TextPrimary
+                                            color = NexaColors.TextPrimary,
+                                            maxLines = 1
                                         )
                                     }
                                 }
@@ -235,15 +231,7 @@ fun SearchScreen(
                         }
                     }
 
-                    if (history.isEmpty()) {
-                        item(key = "history_empty") {
-                            EmptyStateCard(
-                                icon = Icons.Rounded.Search,
-                                title = "Mulai pencarian",
-                                subtitle = "Masukkan judul lagu atau nama artis."
-                            )
-                        }
-                    } else {
+                    if (history.isNotEmpty()) {
                         item(key = "history_header") {
                             Row(
                                 modifier = Modifier
@@ -311,35 +299,6 @@ fun SearchScreen(
 
                 // Mengetik -> Saran Pencarian
                 !uiState.hasSearched -> {
-                    item(key = "search_prompt_row") {
-                        GlassCard(
-                            shape = RoundedCornerShape(16.dp),
-                            backgroundAlpha = 0.55f,
-                            onClick = {
-                                keyboard?.hide()
-                                viewModel.submitSearch()
-                            }
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Search,
-                                    contentDescription = null,
-                                    tint = NexaColors.Primary
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(
-                                    text = "Cari \"${uiState.query.trim()}\"",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = NexaColors.Primary
-                                )
-                            }
-                        }
-                    }
                     items(
                         items = uiState.suggestions,
                         key = { item ->
@@ -415,7 +374,7 @@ fun SearchScreen(
                                     is MediaShelfItem.AlbumItem -> {
                                         EntitySearchRow(
                                             title = media.album.title,
-                                            subtitle = "Album • ${media.album.artist}",
+                                            subtitle = media.album.artist,
                                             thumbnailUrl = media.album.thumbnailUrl,
                                             isRound = false,
                                             onClick = { onOpenAlbum(media.album) }
@@ -424,7 +383,7 @@ fun SearchScreen(
                                     is MediaShelfItem.PlaylistItem -> {
                                         EntitySearchRow(
                                             title = media.playlist.title,
-                                            subtitle = "Playlist • ${media.playlist.author}",
+                                            subtitle = media.playlist.author,
                                             thumbnailUrl = media.playlist.thumbnailUrl,
                                             isRound = false,
                                             onClick = { onOpenPlaylist(media.playlist) }
@@ -472,7 +431,7 @@ fun SearchScreen(
                         EmptyStateCard(
                             icon = Icons.Rounded.SearchOff,
                             title = "Tidak ditemukan",
-                            subtitle = "Coba kata kunci lain."
+                            subtitle = "Coba kata lain."
                         )
                     }
                 }
@@ -580,6 +539,35 @@ fun SearchScreen(
                 GlassBottomSpacer()
             }
         }
+    }
+}
+
+@Composable
+private fun SearchFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val container = if (selected) NexaColors.Primary else NexaColors.SurfaceHigh.copy(alpha = 0.72f)
+    val content = if (selected) NexaColors.OnPrimary else NexaColors.TextSecondary
+    androidx.compose.material3.Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = container,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (selected) NexaColors.Primary else NexaColors.GlassBorderSubtle
+        )
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = content,
+            maxLines = 1
+        )
     }
 }
 
