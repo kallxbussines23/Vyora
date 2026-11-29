@@ -87,6 +87,14 @@ def main() -> None:
         gradle = "\n".join(lines) + "\n"
     gradle_file.write_text(gradle, encoding="utf-8")
 
+    # Work around D8's global-synthetics failure while dexing NewPipeExtractor.
+    properties_file = root / "gradle.properties"
+    properties = properties_file.read_text(encoding="utf-8") if properties_file.exists() else ""
+    property_line = "android.enableDexingArtifactTransform=false"
+    if property_line not in properties:
+        properties = properties.rstrip() + ("\n" if properties.strip() else "") + property_line + "\n"
+        properties_file.write_text(properties, encoding="utf-8")
+
     package = app / "src/main/java/com/vyorasound/app"
     repo_file = package / "repository/InnerTubeMusicRepository.kt"
     repo = repo_file.read_text(encoding="utf-8")
