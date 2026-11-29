@@ -70,6 +70,8 @@ class PlayerController(
     private val songCatalog = LinkedHashMap<String, Song>()
     private val offlineMusicStore = OfflineMusicStore(context)
     val offlineSongs: StateFlow<List<OfflineTrack>> = offlineMusicStore.tracks
+    private val _downloadProgress = MutableStateFlow<List<OfflineDownloadProgress>>(emptyList())
+    val downloadProgress: StateFlow<List<OfflineDownloadProgress>> = _downloadProgress.asStateFlow()
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -481,6 +483,8 @@ class PlayerController(
     }
 
     fun downloadSong(song: Song) {
+        if (_downloadProgress.value.any { it.song.id == song.id }) return
+        _downloadProgress.update { it + OfflineDownloadProgress(song) }
         scope.launch {
             Toast.makeText(context, "Mengunduh ke Offline Music…", Toast.LENGTH_SHORT).show()
             val result = runCatching {
@@ -490,12 +494,25 @@ class PlayerController(
                 val url = directUrl ?: stream?.streamUrl ?: error("Sumber unduhan tidak tersedia.")
                 val uri = Uri.parse(url)
                 require(uri.scheme == "https" && !uri.host.isNullOrBlank()) { "URL unduhan tidak valid." }
-                offlineMusicStore.download(song, url, stream?.mimeType, stream?.userAgent)
+                offlineMusicStore.download(song, url, stream?.mimeType, stream?.userAgent) { downloaded, total ->
+                    _downloadProgress.update { list ->
+                        list.map { task ->
+                            if (task.song.id == song.id) task.copy(downloadedBytes = downloaded, totalBytes = total)
+                            else task
+                        }
+                    }
+                }
             }
             result.onSuccess {
+                _downloadProgress.update { list -> list.filterNot { it.song.id == song.id } }
                 Toast.makeText(context, "Tersimpan di Offline Music Vyora", Toast.LENGTH_LONG).show()
-            }.onFailure {
-                Toast.makeText(context, it.message ?: "Gagal mengunduh", Toast.LENGTH_LONG).show()
+            }.onFailure { error ->
+                _downloadProgress.update { list ->
+                    list.map { task ->
+                        if (task.song.id == song.id) task.copy(totalBytes = -2L) else task
+                    }
+                }
+                Toast.makeText(context, error.message ?: "Gagal mengunduh", Toast.LENGTH_LONG).show()
             }
         }
     }
