@@ -14,7 +14,9 @@ data class Song(
     val durationMs: Long = 0L,
     val thumbnailUrl: String = "",
     val isExplicit: Boolean = false,
-    val playCountText: String? = null
+    val playCountText: String? = null,
+    /** Official, explicitly downloadable source URL. Playback stream URLs must never be assigned here. */
+    val downloadUrl: String? = null
 )
 
 @JsonClass(generateAdapter = true)
