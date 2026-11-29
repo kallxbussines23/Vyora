@@ -9,6 +9,7 @@ import android.webkit.URLUtil
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 data class PlayerUiState(
     val currentSong: Song? = null,
@@ -66,6 +68,8 @@ class PlayerController(
     private var watchNextJob: Job? = null
     private var pendingAction: ((MediaController) -> Unit)? = null
     private val songCatalog = LinkedHashMap<String, Song>()
+    private val offlineMusicStore = OfflineMusicStore(context)
+    val offlineSongs: StateFlow<List<OfflineTrack>> = offlineMusicStore.tracks
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -478,25 +482,51 @@ class PlayerController(
 
     fun downloadSong(song: Song) {
         scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val directUrl = song.downloadUrl?.takeIf(String::isNotBlank)
-                    val stream = if (directUrl == null) musicRepository.getPlaybackStream(song.id).getOrThrow() else null
-                    require(stream?.isHls != true) { "Stream HLS belum didukung sebagai file audio tunggal." }
-                    val url = directUrl ?: stream?.streamUrl ?: error("Sumber unduhan tidak tersedia.")
-                    val uri = Uri.parse(url)
-                    require(uri.scheme == "https" && !uri.host.isNullOrBlank()) { "URL unduhan tidak valid." }
-                    val mime = stream?.mimeType?.substringBefore(';')
-                    require(mime == null || mime.startsWith("audio/", true)) { "Sumber bukan audio langsung." }
-                    val ext = when (mime?.lowercase()) { "audio/mp4", "audio/x-m4a" -> ".m4a"; "audio/mpeg", "audio/mp3" -> ".mp3"; "audio/ogg" -> ".ogg"; "audio/webm" -> ".webm"; else -> ".m4a" }
-                    val base = (song.title + " - " + song.artist).replace(Regex("[\\\\/:*?\\\"<>|]"), "_").take(110).ifBlank { "Vyora-${song.id}" }
-                    val request = DownloadManager.Request(uri).setTitle(song.title).setDescription(song.artist).setMimeType(mime ?: "audio/mp4").setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED).setDestinationInExternalPublicDir(Environment.DIRECTORY_MUSIC, base + ext).setAllowedOverMetered(true)
-                    stream?.userAgent?.takeIf(String::isNotBlank)?.let { request.addRequestHeader("User-Agent", it) }
-                    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: error("Layanan unduhan Android tidak tersedia.")
-                    manager.enqueue(request)
-                }
+            Toast.makeText(context, "Mengunduh ke Offline Music…", Toast.LENGTH_SHORT).show()
+            val result = runCatching {
+                val directUrl = song.downloadUrl?.takeIf(String::isNotBlank)
+                val stream = if (directUrl == null) musicRepository.getPlaybackStream(song.id).getOrThrow() else null
+                require(stream?.isHls != true) { "Stream HLS belum didukung sebagai file audio tunggal." }
+                val url = directUrl ?: stream?.streamUrl ?: error("Sumber unduhan tidak tersedia.")
+                val uri = Uri.parse(url)
+                require(uri.scheme == "https" && !uri.host.isNullOrBlank()) { "URL unduhan tidak valid." }
+                offlineMusicStore.download(song, url, stream?.mimeType, stream?.userAgent)
             }
-            result.onSuccess { Toast.makeText(context, "Unduhan dimulai", Toast.LENGTH_SHORT).show() }.onFailure { Toast.makeText(context, it.message ?: "Gagal mengunduh", Toast.LENGTH_LONG).show() }
+            result.onSuccess {
+                Toast.makeText(context, "Tersimpan di Offline Music Vyora", Toast.LENGTH_LONG).show()
+            }.onFailure {
+                Toast.makeText(context, it.message ?: "Gagal mengunduh", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    fun deleteOfflineSong(songId: String) {
+        offlineMusicStore.delete(songId)
+    }
+
+    fun playOfflineSong(track: OfflineTrack, queue: List<OfflineTrack>? = null) {
+        val tracks = queue?.takeIf { it.isNotEmpty() } ?: listOf(track)
+        val startIndex = tracks.indexOfFirst { it.song.id == track.song.id }.coerceAtLeast(0)
+        tracks.forEach { songCatalog[it.song.id] = it.song }
+        withController { controller ->
+            val items = tracks.map { offline ->
+                val song = offline.song
+                val metadata = MediaMetadata.Builder()
+                    .setTitle(song.title)
+                    .setArtist(song.artist)
+                    .setAlbumTitle(song.album)
+                    .apply { if (song.thumbnailUrl.isNotBlank()) setArtworkUri(Uri.parse(song.thumbnailUrl)) }
+                    .build()
+                MediaItem.Builder()
+                    .setMediaId(song.id)
+                    .setUri(Uri.fromFile(File(offline.filePath)))
+                    .setMediaMetadata(metadata)
+                    .build()
+            }
+            controller.setMediaItems(items, startIndex, 0L)
+            controller.prepare()
+            controller.play()
+            syncStateFromPlayer()
         }
     }
     private fun MediaItem.toSong(): Song {
