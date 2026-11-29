@@ -110,11 +110,6 @@ fun HomeScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "VYORA",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = NexaColors.Primary
-                        )
-                        Text(
                             text = greeting,
                             style = MaterialTheme.typography.displaySmall,
                             color = NexaColors.TextPrimary
@@ -197,11 +192,6 @@ fun HomeScreen(
                                 Spacer(modifier = Modifier.width(14.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "LANJUTKAN MENDENGARKAN",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = NexaColors.Primary
-                                    )
-                                    Text(
                                         text = quickSong.title,
                                         style = MaterialTheme.typography.titleLarge,
                                         color = NexaColors.TextPrimary,
@@ -232,19 +222,14 @@ fun HomeScreen(
                                 }
                             } else {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "MUSIK INDONESIA & DUNIA",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = NexaColors.Primary
-                                    )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "Suara Tanpa Batas di VYORA",
+                                        text = "Mulai mendengarkan",
                                         style = MaterialTheme.typography.titleLarge,
                                         color = NexaColors.TextPrimary
                                     )
                                     Text(
-                                        text = "Pilih lagu favoritmu untuk mulai mendengarkan sekarang",
+                                        text = "Cari musik favoritmu.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = NexaColors.TextSecondary
                                     )
@@ -260,8 +245,7 @@ fun HomeScreen(
         item(key = "home_indo_categories") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionHeader(
-                    title = "Nuansa Musik Indonesia",
-                    subtitle = "Jelajahi Genre"
+                    title = "Nuansa Musik Indonesia"
                 )
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 20.dp),
@@ -283,8 +267,7 @@ fun HomeScreen(
             item(key = "recently_played_section") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SectionHeader(
-                        title = "Baru Diputar",
-                        subtitle = "Riwayat Kamu"
+                        title = "Baru Diputar"
                     )
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 20.dp),
@@ -326,8 +309,8 @@ fun HomeScreen(
                 item(key = "home_empty") {
                     EmptyStateCard(
                         icon = Icons.Rounded.MusicNote,
-                        title = "Belum ada daftar musik",
-                        subtitle = "Periksa koneksi internet kamu dan ketuk muat ulang untuk mengambil lagu terbaru.",
+                        title = "Belum ada musik",
+                        subtitle = "Periksa koneksi, lalu muat ulang.",
                         actionLabel = "Muat Ulang",
                         onAction = { viewModel.loadHome(isRefresh = true) }
                     )
