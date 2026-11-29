@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "migration/ablemusicplayer/**"
+      - "android/**"
       - ".github/workflows/build-apk.yml"
 
 permissions:
