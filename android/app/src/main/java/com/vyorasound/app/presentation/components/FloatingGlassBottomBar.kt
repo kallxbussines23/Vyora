@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,7 +19,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
@@ -35,6 +36,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -58,7 +62,7 @@ fun FloatingGlassBottomBar(
     onTabSelected: (NexaTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RectangleShape
+    val shape = RoundedCornerShape(28.dp)
     val selectedIndex = NexaTab.entries.indexOfFirst { it.route == currentRoute }
 
     Box(
@@ -72,9 +76,36 @@ fun FloatingGlassBottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
+                .shadow(
+                    elevation = 18.dp,
+                    shape = shape,
+                    ambientColor = Color.Black.copy(alpha = 0.48f),
+                    spotColor = NexaColors.Accent.copy(alpha = 0.20f)
+                )
                 .clip(shape)
-                .background(NexaColors.Surface)
-                .border(1.dp, NexaColors.GlassBorderSubtle, shape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            NexaColors.SurfaceHigh.copy(alpha = 0.78f),
+                            NexaColors.Surface.copy(alpha = 0.70f),
+                            NexaColors.BackgroundElevated.copy(alpha = 0.82f)
+                        )
+                    )
+                )
+                .background(NexaColors.Glass)
+                .border(
+                    BorderStroke(
+                        1.dp,
+                        Brush.linearGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.22f),
+                                NexaColors.GlassBorderSubtle,
+                                NexaColors.Primary.copy(alpha = 0.12f)
+                            )
+                        )
+                    ),
+                    shape
+                )
                 .padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
             val tabWidth = maxWidth / NexaTab.entries.size
@@ -97,12 +128,19 @@ fun FloatingGlassBottomBar(
                     modifier = Modifier
                         .offset(x = indicatorOffset)
                         .size(width = tabWidth - 8.dp, height = 52.dp)
-                        .clip(RectangleShape)
-                        .background(NexaColors.Primary.copy(alpha = 0.22f))
+                        .clip(RoundedCornerShape(21.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    NexaColors.Primary.copy(alpha = 0.25f),
+                                    NexaColors.Accent.copy(alpha = 0.16f)
+                                )
+                            )
+                        )
                         .border(
                             1.dp,
                             NexaColors.Primary.copy(alpha = 0.22f),
-                            RectangleShape
+                            RoundedCornerShape(21.dp)
                         )
                 )
             }
