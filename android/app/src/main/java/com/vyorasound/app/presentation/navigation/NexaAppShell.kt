@@ -8,8 +8,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -146,7 +150,35 @@ fun NexaAppShell(container: AppContainer) {
             NavHost(
                 navController = navController,
                 startDestination = NexaTab.HOME.route,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                enterTransition = {
+                    fadeIn(animationSpec = tween(190, easing = FastOutSlowInEasing)) +
+                        slideInHorizontally(
+                            initialOffsetX = { fullWidth -> fullWidth / 28 },
+                            animationSpec = tween(220, easing = FastOutSlowInEasing)
+                        )
+                },
+                exitTransition = {
+                    fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing)) +
+                        slideOutHorizontally(
+                            targetOffsetX = { fullWidth -> -fullWidth / 36 },
+                            animationSpec = tween(170, easing = FastOutSlowInEasing)
+                        )
+                },
+                popEnterTransition = {
+                    fadeIn(animationSpec = tween(190, easing = FastOutSlowInEasing)) +
+                        slideInHorizontally(
+                            initialOffsetX = { fullWidth -> -fullWidth / 28 },
+                            animationSpec = tween(220, easing = FastOutSlowInEasing)
+                        )
+                },
+                popExitTransition = {
+                    fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing)) +
+                        slideOutHorizontally(
+                            targetOffsetX = { fullWidth -> fullWidth / 36 },
+                            animationSpec = tween(170, easing = FastOutSlowInEasing)
+                        )
+                }
             ) {
                 composable(NexaTab.HOME.route) {
                     HomeScreen(
