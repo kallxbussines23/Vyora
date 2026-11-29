@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.WifiOff
@@ -59,56 +60,8 @@ fun NexaAmbientBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        NexaColors.BackgroundElevated,
-                        NexaColors.Background,
-                        Color(0xFF06070C)
-                    )
-                )
-            )
+            .background(NexaColors.Background)
     ) {
-        // Subtle ambient orbs (hardware-accelerated radial gradients + blur on API 31+)
-        val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Modifier.blur(90.dp)
-        } else {
-            Modifier
-        }
-
-        Box(
-            modifier = Modifier
-                .size(280.dp)
-                .offset(x = (-60).dp, y = (-50).dp)
-                .then(blurModifier)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            NexaColors.Accent.copy(alpha = 0.24f),
-                            Color.Transparent
-                        )
-                    ),
-                    shape = CircleShape
-                )
-        )
-
-        Box(
-            modifier = Modifier
-                .size(260.dp)
-                .align(Alignment.TopEnd)
-                .offset(x = 80.dp, y = 140.dp)
-                .then(blurModifier)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            NexaColors.Primary.copy(alpha = 0.14f),
-                            Color.Transparent
-                        )
-                    ),
-                    shape = CircleShape
-                )
-        )
-
         content()
     }
 }
@@ -135,16 +88,9 @@ fun GlassCard(
     )
 
     val baseModifier = modifier
-        .shadow(
-            elevation = 12.dp,
-            shape = shape,
-            ambientColor = Color.Black.copy(alpha = 0.45f),
-            spotColor = NexaColors.Accent.copy(alpha = 0.12f)
-        )
-        .clip(shape)
-        .background(glassBrush)
-        .background(NexaColors.Glass)
-        .border(BorderStroke(1.dp, borderBrush), shape)
+        .clip(RectangleShape)
+        .background(NexaColors.Surface)
+        .border(BorderStroke(1.dp, NexaColors.GlassBorderSubtle), RectangleShape)
         .let { if (onClick != null) it.clickable(onClick = onClick) else it }
 
     Box(modifier = baseModifier, content = content)
@@ -157,7 +103,7 @@ fun GlassPill(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(50)
+    val shape = RectangleShape
     val bgColor = if (selected) {
         Brush.horizontalGradient(
             listOf(
@@ -174,9 +120,9 @@ fun GlassPill(
 
     Box(
         modifier = modifier
-            .clip(shape)
-            .background(bgColor)
-            .border(1.dp, borderColor, shape)
+            .clip(RectangleShape)
+            .background(if (selected) NexaColors.Primary.copy(alpha = 0.22f) else NexaColors.Surface)
+            .border(1.dp, if (selected) NexaColors.Primary else NexaColors.GlassBorderSubtle, RectangleShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
@@ -210,7 +156,7 @@ fun ShimmerBox(
     )
     Box(
         modifier = modifier
-            .clip(shape)
+            .clip(RectangleShape)
             .background(brush)
     )
 }
@@ -264,7 +210,7 @@ fun EmptyStateCard(
         ) {
             Surface(
                 modifier = Modifier.size(56.dp),
-                shape = CircleShape,
+                shape = RectangleShape,
                 color = NexaColors.Primary.copy(alpha = 0.16f)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -296,7 +242,7 @@ fun EmptyStateCard(
                         containerColor = NexaColors.Primary,
                         contentColor = NexaColors.OnPrimary
                     ),
-                    shape = RoundedCornerShape(50)
+                    shape = RectangleShape
                 ) {
                     Text(actionLabel, style = MaterialTheme.typography.labelLarge)
                 }
