@@ -52,36 +52,67 @@ def main() -> None:
     gradle = replace_once(
         gradle_file.read_text(encoding="utf-8"),
         "  implementation(libs.okhttp)\n",
-        "  implementation(libs.okhttp)\n  // AbleMusicPlayer-style extraction through NewPipeExtractor.\n  implementation(libs.newpipe.extractor)\n",
+        "  implementation(libs.okhttp)\n  // AbleMusicPlayer-style extraction via NewPipeExtractor.\n  implementation(libs.newpipe.extractor)\n",
         "app dependency list",
     )
     gradle_file.write_text(gradle, encoding="utf-8")
 
     package = app / "src/main/java/com/vyorasound/app"
-    application_file = package / "VyoraApplication.kt"
-    application = replace_once(
-        application_file.read_text(encoding="utf-8"),
-        "import com.vyorasound.app.repository.YtDlpStreamResolver",
-        "import com.vyorasound.app.repository.AbleStyleStreamResolver",
-        "application resolver import",
+    repo_file = package / "repository/InnerTubeMusicRepository.kt"
+    repo = repo_file.read_text(encoding="utf-8")
+    repo = replace_once(
+        repo,
+        "import kotlinx.coroutines.Dispatchers",
+        "import kotlinx.coroutines.CancellationException\nimport kotlinx.coroutines.Dispatchers",
+        "coroutine imports",
     )
-    application = replace_once(
-        application,
-        "val ytDlpStreamResolver: YtDlpStreamResolver by lazy {\n        YtDlpStreamResolver(application.applicationContext)\n    }",
-        "val ytDlpStreamResolver: AbleStyleStreamResolver by lazy {\n        AbleStyleStreamResolver(application.applicationContext)\n    }",
-        "application resolver wiring",
+    repo = replace_once(
+        repo,
+        "    private val authProvider: YouTubeAuthProvider = NoOpYouTubeAuthProvider\n) : MusicRepository {",
+        "    private val authProvider: YouTubeAuthProvider = NoOpYouTubeAuthProvider,\n    private val ableStyleStreamResolver: AbleStyleStreamResolver = AbleStyleStreamResolver()\n) : MusicRepository {",
+        "repository resolver constructor",
     )
-    application_file.write_text(application, encoding="utf-8")
+    repo = replace_once(
+        repo,
+        "            ensureVisitorData()\n            ensureNativeVisitorData()",
+        """            val ableStyleStream = try {
+                ableStyleStreamResolver.resolve(videoId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                PlaybackDiagnostics.w(
+                    "AbleStyleResolveFailed | videoId=$videoId | reason=${error.message ?: error.javaClass.simpleName}"
+                )
+                null
+            }
+            if (ableStyleStream != null) {
+                val probe = streamProber.probe(ableStyleStream)
+                if (probe.isPlayable) {
+                    streamCache.put(videoId, ableStyleStream)
+                    PlaybackDiagnostics.i(
+                        "AbleStyleStreamCached | videoId=$videoId | itag=${ableStyleStream.itag} | bitrate=${ableStyleStream.bitrate}"
+                    )
+                    return@withContext Result.success(ableStyleStream)
+                }
+                PlaybackDiagnostics.w(
+                    "AbleStyleStreamRejected | videoId=$videoId | status=${probe.httpStatus} | reason=${probe.errorDetail}"
+                )
+            }
+            // Preserve the existing InnerTube player-resolution path as fallback.
+            ensureVisitorData()
+            ensureNativeVisitorData()""",
+        "playback resolver insertion point",
+    )
+    repo_file.write_text(repo, encoding="utf-8")
 
     resolver_dest = package / "repository/AbleStyleStreamResolver.kt"
     resolver_dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(args.resolver_source, resolver_dest)
     shutil.copy2(args.notice_source, root / "THIRD_PARTY_NOTICES.md")
 
-    resolver_text = resolver_dest.read_text(encoding="utf-8")
-    if "NewPipeAudioStreamResolver" not in resolver_text or "YtDlpStreamResolver(context)" not in resolver_text:
-        raise SystemExit("Migration stopped: NewPipe primary / yt-dlp fallback wiring is incomplete")
-    print("AbleMusicPlayer-style NewPipeExtractor resolver installed as primary; yt-dlp retained as fallback.")
+    if "AbleStyleStreamResolver" not in repo_file.read_text(encoding="utf-8"):
+        raise SystemExit("Migration stopped: repository resolver wiring is missing")
+    print("NewPipeExtractor is primary; the existing InnerTube Player resolver remains the fallback.")
 
 
 if __name__ == "__main__":
