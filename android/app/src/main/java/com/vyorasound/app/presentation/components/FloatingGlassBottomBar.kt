@@ -2,6 +2,7 @@ package com.vyorasound.app.presentation.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -10,11 +11,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,9 +30,6 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -63,29 +62,33 @@ fun FloatingGlassBottomBar(
     onTabSelected: (NexaTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(30.dp)
+    val shape = RoundedCornerShape(28.dp)
+    val selectedIndex = NexaTab.entries.indexOfFirst { it.route == currentRoute }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(64.dp)
                 .shadow(
-                    elevation = 20.dp,
+                    elevation = 18.dp,
                     shape = shape,
-                    ambientColor = Color.Black.copy(alpha = 0.6f),
-                    spotColor = NexaColors.Accent.copy(alpha = 0.25f)
+                    ambientColor = Color.Black.copy(alpha = 0.48f),
+                    spotColor = NexaColors.Accent.copy(alpha = 0.20f)
                 )
                 .clip(shape)
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            NexaColors.SurfaceHigh.copy(alpha = 0.88f),
-                            NexaColors.Surface.copy(alpha = 0.82f)
+                            NexaColors.SurfaceHigh.copy(alpha = 0.78f),
+                            NexaColors.Surface.copy(alpha = 0.70f),
+                            NexaColors.BackgroundElevated.copy(alpha = 0.82f)
                         )
                     )
                 )
@@ -94,58 +97,85 @@ fun FloatingGlassBottomBar(
                     BorderStroke(
                         1.dp,
                         Brush.linearGradient(
-                            listOf(NexaColors.GlassBorder, NexaColors.GlassBorderSubtle)
+                            listOf(
+                                Color.White.copy(alpha = 0.22f),
+                                NexaColors.GlassBorderSubtle,
+                                NexaColors.Primary.copy(alpha = 0.12f)
+                            )
                         )
                     ),
                     shape
                 )
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
-            NexaTab.entries.forEach { tab ->
-                val selected = currentRoute == tab.route
-                val tint by animateColorAsState(
-                    targetValue = if (selected) NexaColors.Primary else NexaColors.TextSecondary,
-                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                    label = "nav_tint_${tab.route}"
-                )
-                val pillBg by animateColorAsState(
-                    targetValue = if (selected) NexaColors.Primary.copy(alpha = 0.18f) else Color.Transparent,
-                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                    label = "nav_bg_${tab.route}"
-                )
+            val tabWidth = maxWidth / NexaTab.entries.size
+            val indicatorOffset by animateDpAsState(
+                targetValue = if (selectedIndex >= 0) {
+                    tabWidth * selectedIndex + 4.dp
+                } else {
+                    (-tabWidth)
+                },
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium
+                ),
+                label = "nav_indicator_position"
+            )
 
+            // One shared indicator glides between destinations instead of fading four separate pills.
+            if (selectedIndex >= 0) {
                 Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(54.dp)
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(pillBg)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { onTabSelected(tab) }
+                        .offset(x = indicatorOffset)
+                        .size(width = tabWidth - 8.dp, height = 52.dp)
+                        .clip(RoundedCornerShape(21.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    NexaColors.Primary.copy(alpha = 0.25f),
+                                    NexaColors.Accent.copy(alpha = 0.16f)
+                                )
+                            )
                         )
-                        .testTag("nav_${tab.route}"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                        .border(
+                            1.dp,
+                            NexaColors.Primary.copy(alpha = 0.22f),
+                            RoundedCornerShape(21.dp)
+                        )
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NexaTab.entries.forEach { tab ->
+                    val selected = currentRoute == tab.route
+                    val tint by animateColorAsState(
+                        targetValue = if (selected) NexaColors.Primary else NexaColors.TextSecondary,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        label = "nav_tint_${tab.route}"
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(21.dp))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { onTabSelected(tab) }
+                            )
+                            .testTag("nav_${tab.route}"),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                             contentDescription = tab.label,
                             tint = tint,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Text(
-                            text = tab.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = tint,
-                            maxLines = 1
+                            modifier = Modifier.size(if (selected) 26.dp else 24.dp)
                         )
                     }
                 }
