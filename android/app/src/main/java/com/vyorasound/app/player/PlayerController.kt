@@ -537,6 +537,16 @@ class PlayerController(
         }
     }
 
+    fun dismissFailedDownload(songId: String) {
+        _downloadProgress.update { tasks ->
+            tasks.filterNot { it.song.id == songId && it.totalBytes == -2L }
+        }
+    }
+
+    fun clearFailedDownloadHistory() {
+        _downloadProgress.update { tasks -> tasks.filterNot { it.totalBytes == -2L } }
+    }
+
     fun deleteOfflineSong(songId: String) {
         offlineMusicStore.delete(songId)
     }
