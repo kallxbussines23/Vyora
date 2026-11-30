@@ -118,16 +118,21 @@ def main() -> None:
         "import kotlinx.coroutines.CancellationException\nimport kotlinx.coroutines.Dispatchers",
         "coroutine imports",
     )
-    repo = replace_once(
-        repo,
-        "    private val authProvider: YouTubeAuthProvider = NoOpYouTubeAuthProvider\n) : MusicRepository {",
-        "    private val authProvider: YouTubeAuthProvider = NoOpYouTubeAuthProvider,\n    private val ableStyleStreamResolver: AbleStyleStreamResolver = AbleStyleStreamResolver()\n) : MusicRepository {",
-        "repository resolver constructor",
-    )
-    repo = replace_once(
-        repo,
-        "            ensureVisitorData()\n            ensureNativeVisitorData()",
-        """            val ableStyleStream = try {
+    # The persistent Android source may already contain this integration. Keep the
+    # migration idempotent across UI-only commits and renamed resolver properties.
+    if "AbleStyleStreamResolver" not in repo:
+        repo = replace_once(
+            repo,
+            "    private val authProvider: YouTubeAuthProvider = NoOpYouTubeAuthProvider\n) : MusicRepository {",
+            "    private val authProvider: YouTubeAuthProvider = NoOpYouTubeAuthProvider,\n    private val ableStyleStreamResolver: AbleStyleStreamResolver = AbleStyleStreamResolver()\n) : MusicRepository {",
+            "repository resolver constructor",
+        )
+
+    if "ableStyleStreamResolver.resolve(videoId)" not in repo and "resolvedProgressiveStreamResolver.resolve(videoId)" not in repo:
+        repo = replace_once(
+            repo,
+            "            ensureVisitorData()\n            ensureNativeVisitorData()",
+            """            val ableStyleStream = try {
                 ableStyleStreamResolver.resolve(videoId)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -153,8 +158,8 @@ def main() -> None:
             // Preserve the existing InnerTube player-resolution path as fallback.
             ensureVisitorData()
             ensureNativeVisitorData()""",
-        "playback resolver insertion point",
-    )
+            "playback resolver insertion point",
+        )
     repo_file.write_text(repo, encoding="utf-8")
 
     resolver_dest = package / "repository/AbleStyleStreamResolver.kt"
