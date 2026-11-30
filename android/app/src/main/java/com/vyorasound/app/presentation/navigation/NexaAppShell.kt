@@ -123,7 +123,7 @@ fun NexaAppShell(container: AppContainer) {
     var revealVyoraName by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(1380)
+        kotlinx.coroutines.delay(1500)
         revealVyoraName = true
         kotlinx.coroutines.delay(1450)
         showVyoraIntro = false
