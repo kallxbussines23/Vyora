@@ -238,12 +238,12 @@ fun PosterMakerScreen(
                     val portraitCutout = PosterObjectSegmenter.extractForeground(context, decoded)
                     if (portraitCutout != null) {
                         foreground = portraitCutout
-                        segmentationMessage = "MODNet berhasil membuat alpha matte manusia."
+                        segmentationMessage = "BiRefNet Lite-Matting berhasil membuat alpha matte manusia."
                     } else {
                         foreground = Bitmap.createBitmap(
                             decoded.width, decoded.height, Bitmap.Config.ARGB_8888
                         )
-                        segmentationMessage = "MODNet gagal memproses subjek pada foto ini. Coba foto manusia yang terlihat jelas atau koreksi dengan kuas."
+                        segmentationMessage = "BiRefNet Lite-Matting gagal memproses foto ini. Coba foto manusia yang terlihat jelas atau koreksi dengan kuas."
                     }
                 } finally {
                     isSegmenting = false
