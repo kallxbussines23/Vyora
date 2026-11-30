@@ -12,6 +12,8 @@ import java.util.concurrent.TimeUnit
 
 object NetworkModule {
     private const val BASE_URL = "https://music.youtube.com/"
+    private const val LRCLIB_BASE_URL = "https://lrclib.net/"
+    private const val LRCLIB_APP_ID = "1KOH3uJqxNMrMEb0c5KAq_6cl1oxT_UTLvnKVC03vuc"
 
     val moshi: Moshi by lazy {
         Moshi.Builder()
@@ -32,6 +34,33 @@ object NetworkModule {
             .writeTimeout(15, TimeUnit.SECONDS)
             .addInterceptor(logging)
             .build()
+    }
+
+    // Dedicated LRCLIB client. Kept separate so lyrics identification never changes
+    // YouTube metadata requests or the existing audio streaming pipeline.
+    val lyricsOkHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectionPool(ConnectionPool(2, 5, TimeUnit.MINUTES))
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                val request = chain.request().newBuilder()
+                    .header("Lrclib-App-Id", LRCLIB_APP_ID)
+                    .header("User-Agent", "Vyora/1.0 (Android music player)")
+                    .build()
+                chain.proceed(request)
+            }
+            .build()
+    }
+
+    val lrclibApiService: LrclibApiService by lazy {
+        Retrofit.Builder()
+            .baseUrl(LRCLIB_BASE_URL)
+            .client(lyricsOkHttpClient)
+            .addConverterFactory(MoshiConverterFactory.create(moshi))
+            .build()
+            .create(LrclibApiService::class.java)
     }
 
     val streamOkHttpClient: OkHttpClient by lazy {
