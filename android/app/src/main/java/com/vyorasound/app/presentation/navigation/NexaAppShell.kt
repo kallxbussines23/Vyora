@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas as NativeCanvas
 import android.graphics.Paint as NativePaint
+import android.graphics.Rect
 import android.graphics.RectF
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -632,7 +633,7 @@ private fun VyoraIntroOverlay(revealName: Boolean) {
                         val ripple = sin(phase * PI.toFloat() * 3.2f - p * PI.toFloat() * 5.5f)
                         val envelope = (1f - p * 0.72f).coerceIn(0.28f, 1f)
                         val vertical = ripple * size.height * 0.055f * envelope
-                        val src = RectF(left, 0f, right, size.height)
+                        val src = Rect(left.toInt(), 0, right.toInt().coerceAtLeast(left.toInt() + 1), size.height.toInt())
                         val dst = RectF(
                             left + waveTravel,
                             vertical,
