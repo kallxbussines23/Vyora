@@ -125,7 +125,9 @@ fun PosterMakerScreen(
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }
     var isSaving by remember { mutableStateOf(false) }
-    var pendingExport by remember { mutableStateOf<Bitmap?>(null) }\n    var photoError by remember { mutableStateOf<String?>(null) }\n    var isLoadingPhoto by remember { mutableStateOf(false) }
+    var pendingExport by remember { mutableStateOf<Bitmap?>(null) }
+    var photoError by remember { mutableStateOf<String?>(null) }
+    var isLoadingPhoto by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) scope.launch {
