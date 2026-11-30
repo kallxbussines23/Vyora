@@ -255,6 +255,8 @@ fun NexaAppShell(container: AppContainer) {
                         downloadProgress = downloadProgress,
                         onPlayOfflineSong = container.playerController::playOfflineSong,
                         onDeleteOfflineSong = container.playerController::deleteOfflineSong,
+                        onDismissFailedDownload = container.playerController::dismissFailedDownload,
+                        onClearFailedDownloadHistory = container.playerController::clearFailedDownloadHistory,
                         isYouTubeSignedIn = isYouTubeSignedIn,
                         onYouTubeAccountClick = {
                             if (isYouTubeSignedIn) {
