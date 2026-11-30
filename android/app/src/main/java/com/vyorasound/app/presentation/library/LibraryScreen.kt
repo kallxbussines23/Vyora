@@ -629,35 +629,40 @@ private fun PlaybackActionBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Button(
+        IconButton(
             onClick = onPlayAll,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = NexaColors.Primary,
-                contentColor = NexaColors.OnPrimary
-            ),
-            shape = RoundedCornerShape(50),
             modifier = Modifier
                 .weight(1f)
-                .height(48.dp)
+                .height(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(NexaColors.Primary)
         ) {
-            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Putar Semua")
+            Icon(
+                imageVector = Icons.Rounded.PlayArrow,
+                contentDescription = "Putar semua",
+                tint = NexaColors.OnPrimary,
+                modifier = Modifier.size(25.dp)
+            )
         }
-        OutlinedButton(
+        IconButton(
             onClick = onShuffleAll,
-            shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = NexaColors.Primary),
             modifier = Modifier
                 .weight(1f)
-                .height(48.dp)
+                .height(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(NexaColors.GlassStrong)
+                .then(Modifier)
         ) {
-            Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Acak")
+            Icon(
+                imageVector = Icons.Rounded.Shuffle,
+                contentDescription = "Putar acak",
+                tint = NexaColors.Primary,
+                modifier = Modifier.size(22.dp)
+            )
         }
     }
 }
