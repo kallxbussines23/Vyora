@@ -262,7 +262,7 @@ fun PosterMakerScreen(
                             }
                             PosterPreviewOverlay(selectedSongs.filter { it.id in frontSongIds }.toList(), coverScale, drawBrand = false)
                             Text(
-                                if (isSegmenting) "Memisahkan objek dari background…" else if (foreground != null) "Objek otomatis berada di depan kartu" else "Objek belum terdeteksi — kartu tetap di atas foto",
+                                if (isSegmenting) "Memisahkan objek dari background…" else if (foreground != null) "Layer kartu bisa diatur per lagu" else "Objek belum terdeteksi — semua kartu di atas foto",
                                 color = androidx.compose.ui.graphics.Color.White,
                                 fontSize = 10.sp,
                                 modifier = Modifier.align(Alignment.BottomCenter)
@@ -482,14 +482,16 @@ fun PosterMakerScreen(
 @Composable
 private fun PosterPreviewOverlay(songs: List<Song>, coverScale: Float, drawBrand: Boolean = true) {
     Box(
-        Modifier.fillMaxSize().background(
-            androidx.compose.ui.graphics.Brush.verticalGradient(
-                listOf(
-                    androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.03f),
-                    androidx.compose.ui.graphics.Color.Transparent,
-                    androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.70f)
+        Modifier.fillMaxSize().then(
+            if (drawBrand) Modifier.background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(
+                        androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.03f),
+                        androidx.compose.ui.graphics.Color.Transparent,
+                        androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.70f)
+                    )
                 )
-            )
+            ) else Modifier
         )
     ) {
         // Four independent slots: two above and two below.
