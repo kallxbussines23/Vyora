@@ -545,7 +545,24 @@ private fun makeVyoraIntroLayers(context: Context): VyoraIntroLayers {
             val alpha = (((distance - 10f) / 38f).coerceIn(0f, 1f) * 255f).toInt()
             if (alpha > 0) {
                 val clean = (color and 0x00FFFFFF) or (alpha shl 24)
-                if (inside(x * sx, y * sy)) wavePixels[index] = clean
+                val lx = x * sx
+                val ly = y * sy
+                // Preserve the two original V rails when the ribbon crosses them.
+                // This avoids the visibly chopped/jagged V produced by a broad crop.
+                fun distanceToSegment(px: Float, py: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
+                    val dx = bx - ax
+                    val dy = by - ay
+                    val t = (((px - ax) * dx + (py - ay) * dy) /
+                        (dx * dx + dy * dy)).coerceIn(0f, 1f)
+                    return kotlin.math.sqrt(
+                        (px - (ax + t * dx)) * (px - (ax + t * dx)) +
+                        (py - (ay + t * dy)) * (py - (ay + t * dy))
+                    )
+                }
+                val onOriginalVRail =
+                    distanceToSegment(lx, ly, 72f, 82f, 150f, 230f) < 8.5f ||
+                    distanceToSegment(lx, ly, 228f, 82f, 150f, 230f) < 8.5f
+                if (inside(lx, ly) && !onOriginalVRail) wavePixels[index] = clean
                 else vPixels[index] = clean
             }
         }
@@ -593,16 +610,37 @@ private fun VyoraIntroOverlay(revealName: Boolean) {
 
                     // Organic travel: the extracted original ribbon bends, rocks and
                     // gently compresses as it threads through the stationary V.
-                    val waveTravel = (1f - p) * size.width * 0.34f
-                    val arc = sin(p * PI.toFloat() * 2f) * size.height * 0.045f
-                    val rotation = (1f - p) * -15f + sin(p * PI.toFloat() * 2f) * 7f
-                    val scaleX = 0.78f + 0.22f * p + sin(p * PI.toFloat()) * 0.10f
-                    val scaleY = 1.12f - 0.12f * p - sin(p * PI.toFloat()) * 0.12f
+                    val waveTravel = (1f - p) * -size.width * 0.42f
+                    val rotation = (1f - p) * -12f + sin(p * PI.toFloat() * 2f) * 2.8f
+                    val settle = sin(p * PI.toFloat()) 
+                    val scaleX = 0.88f + 0.12f * p + settle * 0.045f
+                    val scaleY = 0.94f + 0.06f * p - settle * 0.035f
                     native.save()
-                    native.translate(waveTravel, arc + (1f - p) * size.height * 0.025f)
                     native.rotate(rotation, size.width / 2f, size.height / 2f)
                     native.scale(scaleX, scaleY, size.width / 2f, size.height / 2f)
-                    native.drawBitmap(layers.wave, null, target, paint)
+
+                    // Draw narrow vertical slices with phase-shifted offsets. The
+                    // different phases make the ribbon visibly ripple like a wave
+                    // while it travels from left to right, rather than sliding as
+                    // one rigid sticker.
+                    val slices = 36
+                    val sliceWidth = size.width / slices
+                    for (slice in 0 until slices) {
+                        val left = slice * sliceWidth
+                        val right = if (slice == slices - 1) size.width else left + sliceWidth + 1f
+                        val phase = slice.toFloat() / slices
+                        val ripple = sin(phase * PI.toFloat() * 3.2f - p * PI.toFloat() * 5.5f)
+                        val envelope = (1f - p * 0.72f).coerceIn(0.28f, 1f)
+                        val vertical = ripple * size.height * 0.055f * envelope
+                        val src = RectF(left, 0f, right, size.height)
+                        val dst = RectF(
+                            left + waveTravel,
+                            vertical,
+                            right + waveTravel,
+                            size.height + vertical
+                        )
+                        native.drawBitmap(layers.wave, src, dst, paint)
+                    }
                     native.restore()
                 }
             }
