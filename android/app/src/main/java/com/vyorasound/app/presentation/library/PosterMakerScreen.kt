@@ -130,6 +130,7 @@ fun PosterMakerScreen(
     var isSegmenting by remember { mutableStateOf(false) }
     var selectedPlaylist by remember { mutableStateOf<Playlist?>(null) }
     val selectedSongs = remember { mutableStateListOf<Song>() }
+    val frontSongIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }
     var coverScale by remember { mutableFloatStateOf(1f) }
@@ -247,7 +248,7 @@ fun PosterMakerScreen(
                                     translationY = panY * size.height * 0.18f
                                 }
                             )
-                            PosterPreviewOverlay(selectedSongs.toList(), coverScale)
+                            PosterPreviewOverlay(selectedSongs.filter { it.id !in frontSongIds }.toList(), coverScale)
                             foreground?.let { cutout ->
                                 Image(
                                     bitmap = cutout.asImageBitmap(),
@@ -259,6 +260,7 @@ fun PosterMakerScreen(
                                     }
                                 )
                             }
+                            PosterPreviewOverlay(selectedSongs.filter { it.id in frontSongIds }.toList(), coverScale, drawBrand = false)
                             Text(
                                 if (isSegmenting) "Memisahkan objek dari background…" else if (foreground != null) "Objek otomatis berada di depan kartu" else "Objek belum terdeteksi — kartu tetap di atas foto",
                                 color = androidx.compose.ui.graphics.Color.White,
@@ -351,7 +353,7 @@ fun PosterMakerScreen(
                             Text(song.artist, color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                         }
                         IconButton(onClick = {
-                            if (active) selectedSongs.removeAll { it.id == song.id }
+                            if (active) { selectedSongs.removeAll { it.id == song.id }; frontSongIds.remove(song.id) }
                             else if (selectedSongs.size < 4) selectedSongs.add(song)
                         }) {
                             Icon(
@@ -364,6 +366,28 @@ fun PosterMakerScreen(
                 }
             }
 
+            item {
+                if (selectedSongs.isNotEmpty()) {
+                    Text("Urutan layer kartu", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Text("Atur tiap kartu tampil di belakang atau di depan objek utama.", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    selectedSongs.forEach { song ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .background(NexaColors.SurfaceHigh).padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(song.title, color = NexaColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (song.id in frontSongIds) "Di depan objek" else "Di belakang objek", color = NexaColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
+                            }
+                            Button(
+                                onClick = { if (song.id in frontSongIds) frontSongIds.remove(song.id) else frontSongIds.add(song.id) },
+                                colors = ButtonDefaults.buttonColors(containerColor = if (song.id in frontSongIds) NexaColors.Primary else NexaColors.SurfaceHigh)
+                            ) { Text(if (song.id in frontSongIds) "Depan" else "Belakang") }
+                        }
+                    }
+                }
+            }
             item {
                 if (photo != null) {
                     Text("Ukuran cover", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
@@ -434,7 +458,7 @@ fun PosterMakerScreen(
                             scope.launch {
                                 isSaving = true
                                 val covers = withContext(Dispatchers.IO) { songs.associate { it.id to downloadPosterCover(it.thumbnailUrl) } }
-                                val poster = withContext(Dispatchers.Default) { renderVyoraPoster(source, songs, panX, panY, covers, foreground, posterRatio, fitPhoto, coverScale) }
+                                val poster = withContext(Dispatchers.Default) { renderVyoraPoster(source, songs, panX, panY, covers, foreground, posterRatio, fitPhoto, coverScale, frontSongIds.toSet()) }
                                 pendingExport = poster
                                 isSaving = false
                                 savePicker.launch("Vyora-Music-Poster.png")
@@ -456,7 +480,7 @@ fun PosterMakerScreen(
 }
 
 @Composable
-private fun PosterPreviewOverlay(songs: List<Song>, coverScale: Float) {
+private fun PosterPreviewOverlay(songs: List<Song>, coverScale: Float, drawBrand: Boolean = true) {
     Box(
         Modifier.fillMaxSize().background(
             androidx.compose.ui.graphics.Brush.verticalGradient(
@@ -481,6 +505,9 @@ private fun PosterPreviewOverlay(songs: List<Song>, coverScale: Float) {
                     .graphicsLayer {
                         scaleX = coverScale
                         scaleY = coverScale
+                        rotationX = when (index) { 0 -> 7f; 1 -> -6f; 2 -> -5f; else -> 6f }
+                        rotationY = when (index) { 0 -> -9f; 1 -> 8f; 2 -> 7f; else -> -8f }
+                        cameraDistance = 18f * density
                         rotationZ = when (index) { 0 -> -5f; 1 -> 4f; 2 -> 3f; else -> -4f }
                         shadowElevation = 22f
                     }
@@ -535,7 +562,7 @@ private fun PosterPreviewOverlay(songs: List<Song>, coverScale: Float) {
                 }
             }
         }
-        Text(
+        if (drawBrand) Text(
             "VYORA",
             modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
             color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f),
@@ -554,7 +581,8 @@ private fun renderVyoraPoster(
     foreground: Bitmap?,
     posterRatio: Float,
     fitPhoto: Boolean,
-    coverScale: Float
+    coverScale: Float,
+    frontSongIds: Set<String>
 ): Bitmap {
     val width = 1080
     val height = (width / posterRatio.coerceIn(0.5625f, 1f)).toInt().coerceIn(1080, 1920)
@@ -608,10 +636,25 @@ private fun renderVyoraPoster(
     val cardCanvasScale = (height.toFloat() / 1680f) * coverScale
     canvas.save()
     canvas.scale(cardCanvasScale, cardCanvasScale)
-    songs.take(4).forEachIndexed { index, song ->
-        val r = layouts[index]
-        canvas.save()
-        canvas.rotate(when (index) { 0 -> -4.5f; 1 -> 4f; 2 -> 3f; else -> -3.5f }, r.centerX(), r.centerY())
+    listOf(false, true).forEach { drawFront ->
+        if (drawFront && foreground != null) {
+            canvas.drawBitmap(foreground, null, RectF(left, top, left + drawWidth, top + drawHeight), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        }
+        songs.take(4).forEachIndexed { index, song ->
+            if ((song.id in frontSongIds) == drawFront) {
+                val r = layouts[index]
+                canvas.save()
+                val camera = android.graphics.Camera()
+                val matrix = android.graphics.Matrix()
+                camera.save()
+                camera.rotateX(when (index) { 0 -> 7f; 1 -> -6f; 2 -> -5f; else -> 6f })
+                camera.rotateY(when (index) { 0 -> -9f; 1 -> 8f; 2 -> 7f; else -> -8f })
+                camera.getMatrix(matrix)
+                camera.restore()
+                matrix.preTranslate(-r.centerX(), -r.centerY())
+                matrix.postTranslate(r.centerX(), r.centerY())
+                canvas.concat(matrix)
+                canvas.rotate(when (index) { 0 -> -4.5f; 1 -> 4f; 2 -> 3f; else -> -3.5f }, r.centerX(), r.centerY())
 
         val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xD9161922.toInt()
@@ -665,15 +708,11 @@ private fun renderVyoraPoster(
         canvas.drawText("◀", r.left + 72f, r.bottom - 28f, controlPaint)
         canvas.drawText("Ⅱ", r.centerX() - 18f, r.bottom - 25f, Paint(controlPaint).apply { textSize = 42f })
         canvas.drawText("▶", r.right - 112f, r.bottom - 28f, controlPaint)
-        canvas.restore()
+                canvas.restore()
+            }
+        }
     }
     canvas.restore()
-
-    // Draw the segmented subject after all music cards so the person is physically in front.
-    if (foreground != null) {
-        val fgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        canvas.drawBitmap(foreground, null, RectF(left, top, left + drawWidth, top + drawHeight), fgPaint)
-    }
 
     val footer = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xD90A0B10.toInt() }
     canvas.drawRect(0f, height - 58f, width.toFloat(), height.toFloat(), footer)
