@@ -36,5 +36,14 @@ jobs:
             -scheme Vyora \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Upload iOS Simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vyora-iOS-Simulator
+          path: build/DerivedData/Build/Products/Debug-iphonesimulator/Vyora.app
+          if-no-files-found: error
+          retention-days: 14
