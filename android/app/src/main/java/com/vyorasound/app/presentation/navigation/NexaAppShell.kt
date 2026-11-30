@@ -494,7 +494,6 @@ fun NexaAppShell(container: AppContainer) {
 
 
 @Composable
-@Composable
 private fun VyoraIntroOverlay() {
     androidx.compose.ui.viewinterop.AndroidView(
         modifier = Modifier.fillMaxSize(),
