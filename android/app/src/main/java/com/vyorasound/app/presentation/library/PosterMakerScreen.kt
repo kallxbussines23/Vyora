@@ -341,6 +341,7 @@ fun PosterMakerScreen(
                     Text("Vertikal", color = NexaColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
                     Slider(value = panY, onValueChange = { panY = it }, valueRange = -1f..1f)
                 }
+            }
             item {
                 Button(
                     onClick = {
