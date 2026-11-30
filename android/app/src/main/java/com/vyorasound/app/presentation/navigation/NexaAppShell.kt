@@ -312,7 +312,8 @@ fun NexaAppShell(container: AppContainer) {
                         onOpenAlbum = onOpenAlbum,
                         onOpenArtist = onOpenArtist,
                         onOpenPlaylist = onOpenPlaylist,
-                        onOpenMood = onOpenMood
+                        onOpenMood = onOpenMood,
+                        onDownloadSongs = container.playerController::downloadSongs
                     )
                 }
             }
