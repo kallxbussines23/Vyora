@@ -8,6 +8,11 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.net.Uri
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.segmentation.Segmentation
+import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -121,6 +126,8 @@ fun PosterMakerScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var photo by remember { mutableStateOf<Bitmap?>(null) }
+    var foreground by remember { mutableStateOf<Bitmap?>(null) }
+    var isSegmenting by remember { mutableStateOf(false) }
     var selectedPlaylist by remember { mutableStateOf<Playlist?>(null) }
     val selectedSongs = remember { mutableStateListOf<Song>() }
     var panX by remember { mutableFloatStateOf(0f) }
@@ -138,8 +145,14 @@ fun PosterMakerScreen(
                 decodePosterPhoto(context, uri)
             }
             photo = decoded
+            foreground = null
             photoError = if (decoded == null) "Foto tidak bisa dibaca. Coba pilih JPG atau PNG lain." else null
             isLoadingPhoto = false
+            if (decoded != null) {
+                isSegmenting = true
+                foreground = withContext(Dispatchers.Default) { extractPersonForeground(context, decoded) }
+                isSegmenting = false
+            }
             panX = 0f
             panY = 0f
         }
@@ -232,8 +245,19 @@ fun PosterMakerScreen(
                                 }
                             )
                             PosterPreviewOverlay(selectedSongs.toList())
+                            foreground?.let { cutout ->
+                                Image(
+                                    bitmap = cutout.asImageBitmap(),
+                                    contentDescription = "Objek utama di lapisan depan",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                                        translationX = panX * size.width * 0.18f
+                                        translationY = panY * size.height * 0.18f
+                                    }
+                                )
+                            }
                             Text(
-                                "Geser foto untuk mengatur posisi objek",
+                                if (isSegmenting) "Memisahkan objek dari background…" else if (foreground != null) "Objek otomatis berada di depan kartu" else "Objek belum terdeteksi — kartu tetap di atas foto",
                                 color = androidx.compose.ui.graphics.Color.White,
                                 fontSize = 10.sp,
                                 modifier = Modifier.align(Alignment.BottomCenter)
@@ -356,7 +380,7 @@ fun PosterMakerScreen(
                             scope.launch {
                                 isSaving = true
                                 val covers = withContext(Dispatchers.IO) { songs.associate { it.id to downloadPosterCover(it.thumbnailUrl) } }
-                                val poster = withContext(Dispatchers.Default) { renderVyoraPoster(source, songs, panX, panY, covers) }
+                                val poster = withContext(Dispatchers.Default) { renderVyoraPoster(source, songs, panX, panY, covers, foreground) }
                                 pendingExport = poster
                                 isSaving = false
                                 savePicker.launch("Vyora-Music-Poster.png")
@@ -464,7 +488,7 @@ private fun PosterPreviewOverlay(songs: List<Song>) {
     }
 }
 
-private fun renderVyoraPoster(source: Bitmap, songs: List<Song>, panX: Float, panY: Float, covers: Map<String, Bitmap?>): Bitmap {
+private fun renderVyoraPoster(source: Bitmap, songs: List<Song>, panX: Float, panY: Float, covers: Map<String, Bitmap?>, foreground: Bitmap?): Bitmap {
     val width = 1080
     val height = 1680
     val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -572,6 +596,12 @@ private fun renderVyoraPoster(source: Bitmap, songs: List<Song>, panX: Float, pa
         canvas.restore()
     }
 
+    // Draw the segmented subject after all music cards so the person is physically in front.
+    if (foreground != null) {
+        val fgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        canvas.drawBitmap(foreground, null, RectF(left, top, left + drawWidth, top + drawHeight), fgPaint)
+    }
+
     val footer = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xD90A0B10.toInt() }
     canvas.drawRect(0f, height - 58f, width.toFloat(), height.toFloat(), footer)
     val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -589,3 +619,49 @@ private fun downloadPosterCover(url: String): Bitmap? {
         connection.getInputStream().use { BitmapFactory.decodeStream(it) }
     } catch (_: Exception) { null }
 }
+
+
+private suspend fun extractPersonForeground(context: android.content.Context, bitmap: Bitmap): Bitmap? =
+    suspendCancellableCoroutine { continuation ->
+        val options = SelfieSegmenterOptions.Builder()
+            .setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE)
+            .enableRawSizeMask()
+            .build()
+        val segmenter = Segmentation.getClient(options)
+        val task = segmenter.process(InputImage.fromBitmap(bitmap, 0))
+        task.addOnSuccessListener { mask ->
+            try {
+                val confidence = mask.buffer.asFloatBuffer()
+                val maskWidth = mask.width
+                val maskHeight = mask.height
+                val sourcePixels = IntArray(bitmap.width * bitmap.height)
+                bitmap.getPixels(sourcePixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                val output = IntArray(sourcePixels.size)
+                for (y in 0 until bitmap.height) {
+                    val my = (y.toFloat() * maskHeight / bitmap.height).toInt().coerceIn(0, maskHeight - 1)
+                    for (x in 0 until bitmap.width) {
+                        val mx = (x.toFloat() * maskWidth / bitmap.width).toInt().coerceIn(0, maskWidth - 1)
+                        val index = y * bitmap.width + x
+                        val maskIndex = my * maskWidth + mx
+                        val score = confidence.get(maskIndex).coerceIn(0f, 1f)
+                        val alpha = (((score - 0.12f) / 0.72f).coerceIn(0f, 1f) * 255f).toInt()
+                        output[index] = (sourcePixels[index] and 0x00FFFFFF) or (alpha shl 24)
+                    }
+                }
+                val cutout = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+                cutout.setPixels(output, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                if (continuation.isActive) continuation.resume(cutout)
+            } catch (_: Exception) {
+                if (continuation.isActive) continuation.resume(null)
+            } finally {
+                segmenter.close()
+            }
+        }.addOnFailureListener {
+            segmenter.close()
+            if (continuation.isActive) continuation.resume(null)
+        }.addOnCanceledListener {
+            segmenter.close()
+            if (continuation.isActive) continuation.resume(null)
+        }
+        continuation.invokeOnCancellation { segmenter.close() }
+    }
