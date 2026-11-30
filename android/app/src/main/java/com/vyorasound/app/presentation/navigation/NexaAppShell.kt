@@ -499,8 +499,8 @@ private fun VyoraIntroOverlay() {
         modifier = Modifier.fillMaxSize(),
         factory = { context ->
             android.widget.ImageView(context).apply {
-                // Fill the screen without a scale animation; preserve aspect ratio and crop edges.
-                scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                // Keep the complete intro frame visible on portrait screens without zooming or cropping.
+                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     val source = android.graphics.ImageDecoder.createSource(context.resources, com.vyorasound.app.R.drawable.vyora_intro)
