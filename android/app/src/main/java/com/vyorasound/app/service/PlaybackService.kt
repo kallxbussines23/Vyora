@@ -30,6 +30,14 @@ import com.vyorasound.app.domain.model.PlaybackStream
 import com.vyorasound.app.domain.model.Song
 import com.vyorasound.app.network.NetworkModule
 import com.vyorasound.app.player.PlaybackDiagnostics
+import com.vyorasound.app.player.AbleChunkedStreamDownloader
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
@@ -39,6 +47,7 @@ class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var exoPlayer: ExoPlayer? = null
     private val autoRetriedVideoIds = ConcurrentHashMap.newKeySet<String>()
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
         super.onCreate()
@@ -193,16 +202,63 @@ class PlaybackService : MediaSessionService() {
                     }
                 }
 
-                // On HTTP 403/404/410 or expired stream, invalidate cache and retry once with next InnerTube client
+                // AbleMusicPlayer-style recovery: re-extract with NewPipe, download the
+                // progressive stream in byte ranges, then play the verified local cache file.
                 if (videoId != null && (httpCode == 403 || httpCode == 404 || httpCode == 410) &&
                     autoRetriedVideoIds.add(videoId)
                 ) {
+                    val failedItem = item ?: return
+                    val failedIndex = player.currentMediaItemIndex
                     PlaybackDiagnostics.w(
-                        "ExoHttpFallbackRetry | title=\"$title\" | videoId=$videoId | httpStatus=$httpCode"
+                        "AbleChunkedFallbackStart | title=\"$title\" | videoId=$videoId | httpStatus=$httpCode"
                     )
                     musicRepository.invalidateStreamCache(videoId)
-                    player.prepare()
-                    player.play()
+                    serviceScope.launch {
+                        val recoveredFile = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val stream = musicRepository.getPlaybackStream(videoId).getOrThrow()
+                                val suffix = when (stream.mimeType.substringBefore(';').lowercase()) {
+                                    "audio/mpeg" -> ".mp3"
+                                    "audio/webm" -> ".webm"
+                                    "audio/ogg" -> ".ogg"
+                                    else -> ".m4a"
+                                }
+                                val directory = File(cacheDir, "able_stream_cache").apply { mkdirs() }
+                                val destination = File(directory, videoId + suffix)
+                                val temporary = File(directory, videoId + suffix + ".part")
+                                AbleChunkedStreamDownloader.download(
+                                    url = stream.streamUrl,
+                                    userAgent = stream.userAgent,
+                                    outputFile = temporary
+                                )
+                                if (destination.exists()) destination.delete()
+                                check(temporary.renameTo(destination)) {
+                                    "Gagal menyimpan cache stream hasil unduhan."
+                                }
+                                destination
+                            }.onFailure { failure ->
+                                PlaybackDiagnostics.e(
+                                    "AbleChunkedFallbackFailed | videoId=$videoId | reason=${failure.message}",
+                                    failure
+                                )
+                            }.getOrNull()
+                        }
+                        if (recoveredFile != null &&
+                            player.currentMediaItem?.mediaId == videoId &&
+                            player.currentMediaItemIndex == failedIndex
+                        ) {
+                            val localItem = failedItem.buildUpon()
+                                .setUri(Uri.fromFile(recoveredFile))
+                                .setMimeType(null)
+                                .build()
+                            player.replaceMediaItem(failedIndex, localItem)
+                            player.prepare()
+                            player.play()
+                            PlaybackDiagnostics.i(
+                                "AbleChunkedFallbackReady | videoId=$videoId | bytes=${recoveredFile.length()}"
+                            )
+                        }
+                    }
                 }
             }
         })
@@ -245,6 +301,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        serviceScope.cancel()
         mediaSession?.run {
             player.release()
             release()
