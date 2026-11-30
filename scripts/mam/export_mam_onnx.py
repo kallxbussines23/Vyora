@@ -147,7 +147,7 @@ def export_models(mam_root: Path, output: Path) -> None:
         torch.onnx.export(
             SamImageEncoder(sam).eval(), image, str(encoder_path),
             input_names=["image"], output_names=["image_embeddings"],
-            opset_version=17, do_constant_folding=True, dynamo=False,
+            opset_version=17, do_constant_folding=True,
         )
 
     embeddings = torch.zeros((1, 256, 64, 64), dtype=torch.float32)
@@ -158,7 +158,7 @@ def export_models(mam_root: Path, output: Path) -> None:
             SamBoxDecoder(sam).eval(), (embeddings, boxes), str(decoder_path),
             input_names=["image_embeddings", "boxes"],
             output_names=["masks", "iou_predictions"],
-            opset_version=17, do_constant_folding=True, dynamo=False,
+            opset_version=17, do_constant_folding=True,
         )
 
     guide = torch.zeros((1, 1, 256, 256), dtype=torch.float32)
@@ -168,7 +168,7 @@ def export_models(mam_root: Path, output: Path) -> None:
             MamM2M(generator.m2m).eval(), (embeddings, image, guide), str(m2m_path),
             input_names=["image_embeddings", "image", "mask"],
             output_names=["alpha_os1", "alpha_os4", "alpha_os8"],
-            opset_version=17, do_constant_folding=True, dynamo=False,
+            opset_version=17, do_constant_folding=True,
         )
     for path in (encoder_path, decoder_path, m2m_path):
         onnx.checker.check_model(onnx.load(str(path), load_external_data=True))
