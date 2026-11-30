@@ -186,7 +186,7 @@ fun LyricsBottomSheet(song: Song, positionMs: Long, onDismiss: () -> Unit) {
                                 color = if (active) NexaColors.TextPrimary else NexaColors.TextSecondary.copy(alpha = 0.58f),
                                 fontSize = if (active) 25.sp else 20.sp,
                                 lineHeight = if (active) 34.sp else 29.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -211,7 +211,7 @@ fun LyricsBottomSheet(song: Song, positionMs: Long, onDismiss: () -> Unit) {
                                 color = NexaColors.TextPrimary,
                                 fontSize = 19.sp,
                                 lineHeight = 29.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
