@@ -353,8 +353,8 @@ fun NowPlayingScreen(
                         text = song.title,
                         style = MaterialTheme.typography.headlineMedium,
                         color = NexaColors.TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 2,
+                        overflow = TextOverflow.Clip
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
