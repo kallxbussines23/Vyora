@@ -102,41 +102,59 @@ internal object PosterCanvasRenderer {
         val rotation: Float
     )
 
-    /** 1 upper-right, 2 centred row, 3 balanced trio, 4 compact 2×2. */
+    /**
+     * Album cards use a consistent tall player-card proportion: square artwork
+     * first, then readable metadata and playback controls below it.
+     *
+     * 1: one balanced right-side card.
+     * 2: separated diagonal pair, avoiding a cramped side-by-side strip.
+     * 3: triangular perimeter arrangement, leaving the central subject area open.
+     * 4: compact 2x2 arrangement.
+     */
     private fun cardPlacements(count: Int, posterHeight: Float): List<CardPlacement> {
+        val height = posterHeight.coerceAtLeast(900f)
         val rects = when (count.coerceIn(0, 4)) {
             1 -> {
-                val w = 450f
-                val h = w + 180f
-                val top = (posterHeight * 0.17f).coerceIn(96f, posterHeight - h - 80f)
-                listOf(RectF(1080f - w - 62f, top, 1018f, top + h))
+                val w = 420f
+                val h = w * 1.72f
+                val left = 1080f - w - 72f
+                val top = (height * 0.46f - h * 0.5f).coerceIn(112f, height - h - 100f)
+                listOf(RectF(left, top, left + w, top + h))
             }
             2 -> {
-                val w = 410f
-                val h = w + 180f
-                val top = (posterHeight - h) / 2f
+                val w = 340f
+                val h = w * 1.72f
+                val left = 92f
+                val right = 1080f - left - w
+                val firstTop = (height * 0.28f - h * 0.5f).coerceIn(104f, height - h - 96f)
+                val secondTop = (height * 0.66f - h * 0.5f).coerceIn(104f, height - h - 96f)
                 listOf(
-                    RectF(82f, top, 82f + w, top + h),
-                    RectF(1080f - 82f - w, top, 998f, top + h)
+                    RectF(left, firstTop, left + w, firstTop + h),
+                    RectF(right, secondTop, right + w, secondTop + h)
                 )
             }
             3 -> {
-                val w = 300f
-                val h = w + 180f
-                val top = (posterHeight - h) / 2f
+                val w = 250f
+                val h = w * 1.72f
+                val left = 38f
+                val right = 1080f - left - w
+                val center = (1080f - w) * 0.5f
+                val topLeft = (height * 0.24f - h * 0.5f).coerceIn(92f, height - h - 92f)
+                val topRight = (height * 0.43f - h * 0.5f).coerceIn(92f, height - h - 92f)
+                val bottomCenter = (height * 0.69f - h * 0.5f).coerceIn(92f, height - h - 92f)
                 listOf(
-                    RectF(40f, top, 340f, top + h),
-                    RectF(390f, top, 690f, top + h),
-                    RectF(740f, top, 1040f, top + h)
+                    RectF(left, topLeft, left + w, topLeft + h),
+                    RectF(right, topRight, right + w, topRight + h),
+                    RectF(center, bottomCenter, center + w, bottomCenter + h)
                 )
             }
             4 -> {
-                val w = 285f
-                val h = w + 180f
-                val left = 170f
-                val right = 625f
-                val top = posterHeight * 0.29f - h / 2f
-                val bottom = posterHeight * 0.72f - h / 2f
+                val w = 220f
+                val h = w * 1.72f
+                val left = 105f
+                val right = 1080f - left - w
+                val top = (height * 0.29f - h * 0.5f).coerceIn(92f, height - h * 2f - 120f)
+                val bottom = (height * 0.71f - h * 0.5f).coerceIn(top + h + 80f, height - h - 92f)
                 listOf(
                     RectF(left, top, left + w, top + h),
                     RectF(right, top, right + w, top + h),
@@ -146,9 +164,10 @@ internal object PosterCanvasRenderer {
             }
             else -> emptyList()
         }
-        val xs = floatArrayOf(13f, -11f, -9f, 12f)
-        val ys = floatArrayOf(-14f, 13f, 11f, -12f)
-        val rz = floatArrayOf(-4.2f, 3.7f, 3.2f, -3.6f)
+        // Smaller, calmer perspective keeps the cards looking like physical album players.
+        val xs = floatArrayOf(7f, -6f, -5f, 6f)
+        val ys = floatArrayOf(-7f, 6f, 5f, -6f)
+        val rz = floatArrayOf(-2.4f, 2.1f, 1.9f, -2.2f)
         return rects.mapIndexed { index, rect ->
             CardPlacement(rect, xs[index], ys[index], rz[index])
         }
