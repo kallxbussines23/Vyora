@@ -536,7 +536,7 @@ private fun renderVyoraPoster(source: Bitmap, songs: List<Song>, panX: Float, pa
             canvas.drawBitmap(cover, null, art, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         } else {
             val fallback = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = android.graphics.LinearGradient(art.left, art.top, art.right, art.bottom, 0xFF69764A.toInt(), 0xFF222733, android.graphics.Shader.TileMode.CLAMP)
+                shader = android.graphics.LinearGradient(art.left, art.top, art.right, art.bottom, 0xFF69764A.toInt(), 0xFF222733.toInt(), android.graphics.Shader.TileMode.CLAMP)
             }
             canvas.drawRect(art, fallback)
             val note = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCCFFFFFF.toInt(); textSize = 112f; textAlign = Paint.Align.CENTER }
