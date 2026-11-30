@@ -71,7 +71,7 @@ class OfflineMusicStore(context: Context) {
                 }
 
                 val status = connection.responseCode
-                if (status == HttpURLConnection.HTTP_REQUESTED_RANGE_NOT_SATISFIABLE) {
+                if (status == 416) {
                     val range = connection.getHeaderField("Content-Range").orEmpty()
                     val total = range.substringAfterLast('/', "").toLongOrNull() ?: -1L
                     if (offset > 0L && total == offset) {
