@@ -88,6 +88,8 @@ fun LibraryScreen(
     downloadProgress: List<OfflineDownloadProgress> = emptyList(),
     onPlayOfflineSong: (OfflineTrack, List<OfflineTrack>?) -> Unit,
     onDeleteOfflineSong: (String) -> Unit,
+    onDismissFailedDownload: (String) -> Unit = {},
+    onClearFailedDownloadHistory: () -> Unit = {},
     isYouTubeSignedIn: Boolean = false,
     onYouTubeAccountClick: (() -> Unit)? = null
 ) {
@@ -497,12 +499,22 @@ fun LibraryScreen(
                     LibraryTab.OFFLINE -> {
                         if (downloadProgress.isNotEmpty()) {
                             item(key = "offline_downloads_header") {
-                                Text(
-                                    text = "Sedang Diunduh",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = NexaColors.TextPrimary,
-                                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Unduhan",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = NexaColors.TextPrimary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (downloadProgress.any { it.totalBytes == -2L }) {
+                                        TextButton(onClick = onClearFailedDownloadHistory) {
+                                            Text("Bersihkan riwayat", color = NexaColors.Primary)
+                                        }
+                                    }
+                                }
                             }
                             items(downloadProgress, key = { "download_" + it.song.id }) { task ->
                                 GlassCard(shape = RoundedCornerShape(18.dp), backgroundAlpha = 0.45f) {
@@ -525,12 +537,29 @@ fun LibraryScreen(
                                             color = NexaColors.TextSecondary,
                                             modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
                                         )
-                                        LinearProgressIndicator(
-                                            progress = { task.progress },
-                                            modifier = Modifier.fillMaxWidth().height(5.dp),
-                                            color = NexaColors.Primary,
-                                            trackColor = NexaColors.GlassBorder
-                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            LinearProgressIndicator(
+                                                progress = { task.progress },
+                                                modifier = Modifier.weight(1f).height(5.dp),
+                                                color = NexaColors.Primary,
+                                                trackColor = NexaColors.GlassBorder
+                                            )
+                                            if (task.totalBytes == -2L) {
+                                                IconButton(
+                                                    onClick = { onDismissFailedDownload(task.song.id) },
+                                                    modifier = Modifier.size(34.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.DeleteOutline,
+                                                        contentDescription = "Hapus riwayat unduhan",
+                                                        tint = NexaColors.TextSecondary
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
