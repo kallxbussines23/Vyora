@@ -117,7 +117,7 @@ def export_models(mam_root: Path, output: Path) -> None:
     import networks
     import utils
     checkpoints = mam_root / "checkpoints"
-    sam_path = checkpoints / "sam_vit_b_01ec64.pth"
+    sam_path = mam_root / "segment-anything" / "checkpoints" / "sam_vit_b_01ec64.pth"
     mam_path = checkpoints / "mam_sam_vitb.pth"
     download(SAM_WEIGHTS, sam_path, 300_000_000)
     download(MAM_WEIGHTS, mam_path, 300_000_000)
