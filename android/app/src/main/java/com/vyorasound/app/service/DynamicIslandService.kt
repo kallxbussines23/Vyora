@@ -12,12 +12,10 @@ import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.graphics.drawable.toDrawable
 import com.vyorasound.app.VyoraApplication
 import com.vyorasound.app.domain.model.Song
 import com.vyorasound.app.network.LyricsRepository
 import com.vyorasound.app.network.NetworkModule
-import com.squareup.moshi.Moshi
 import androidx.palette.graphics.Palette
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -201,8 +199,6 @@ class DynamicIslandService : Service() {
                 withContext(Dispatchers.Main) {
                     artwork.setImageBitmap(bitmap)
                     accent = swatch ?: Color.rgb(132, 91, 220)
-                    (root.background as? GradientDrawable)?.colors =
-                        intArrayOf(darken(accent, 0.50f), Color.rgb(8, 8, 11))
                     root.background = GradientDrawable(
                         GradientDrawable.Orientation.TL_BR,
                         intArrayOf(darken(accent, 0.52f), Color.rgb(8, 8, 11))
