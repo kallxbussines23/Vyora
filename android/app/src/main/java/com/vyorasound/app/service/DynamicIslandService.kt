@@ -173,21 +173,27 @@ class DynamicIslandService : Service() {
             it.height = artworkSize
             artwork.layoutParams = it
         }
-        root.setPadding(dp(6), if (expanded) dp(6) else dp(5), dp(13), if (expanded) dp(6) else dp(5))
+        root.setPadding(dp(6), dp(5), dp(10), dp(5))
         (root.getChildAt(1).layoutParams as LinearLayout.LayoutParams).also {
-            it.height = if (expanded) dp(104) else dp(34)
-            it.marginStart = if (expanded) dp(5) else 0
+            it.height = if (expanded) dp(104) else dp(32)
+            it.marginStart = if (expanded) dp(8) else dp(3)
             root.getChildAt(1).layoutParams = it
         }
+        artist.visibility = if (expanded) View.VISIBLE else View.GONE
         lyric.visibility = if (expanded && lyricsLines.isNotEmpty()) View.VISIBLE else View.GONE
+        root.minimumHeight = if (expanded) dp(116) else dp(42)
+        root.requestLayout()
         visibilityButton.text = if (expanded) "◉" else "◎"
-        visibilityButton.contentDescription = if (expanded) "Perkecil Dynamic Island" else "Perbesar Dynamic Island"
+        visibilityButton.contentDescription = if (expanded) "Sembunyikan lirik dan perkecil island" else "Tampilkan lirik dan perbesar island"
 
         val params = island?.layoutParams as? WindowManager.LayoutParams
         if (params != null) {
-            params.width = (resources.displayMetrics.widthPixels * (if (expanded) 0.94f else 0.56f)).toInt()
-            params.height = if (expanded) dp(116) else dp(46)
-            runCatching { windowManager?.updateViewLayout(island, params) }
+            params.width = (resources.displayMetrics.widthPixels * (if (expanded) 0.94f else 0.44f)).toInt()
+            params.height = if (expanded) dp(116) else dp(42)
+            runCatching {
+                island?.requestLayout()
+                windowManager?.updateViewLayout(island, params)
+            }
         }
     }
 
@@ -207,8 +213,8 @@ class DynamicIslandService : Service() {
             WindowManager.LayoutParams.TYPE_PHONE
         }
         val params = WindowManager.LayoutParams(
-            (resources.displayMetrics.widthPixels * (if (expanded) 0.94f else 0.56f)).toInt(),
-            if (expanded) dp(116) else dp(46),
+            (resources.displayMetrics.widthPixels * (if (expanded) 0.94f else 0.44f)).toInt(),
+            if (expanded) dp(116) else dp(42),
             type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
