@@ -58,13 +58,18 @@ final class VyoraMusicService {
     }
 
     func resolveStream(for song: VyoraSong) async throws -> URL {
+        // Fully client-side iOS resolver. Android keeps its existing NewPipe implementation.
         let endpoint = URL(string: "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false")!
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
+        request.timeoutInterval = 30
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("5", forHTTPHeaderField: "X-YouTube-Client-Name")
         request.setValue(clientVersion, forHTTPHeaderField: "X-YouTube-Client-Version")
+        request.setValue("https://music.youtube.com", forHTTPHeaderField: "Origin")
+        request.setValue("https://music.youtube.com/", forHTTPHeaderField: "Referer")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "context": ["client": [
                 "clientName": "IOS",
@@ -76,18 +81,48 @@ final class VyoraMusicService {
             "contentCheckOk": true,
             "racyCheckOk": true
         ])
+
         let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw VyoraServiceError.invalidResponse }
-        guard (200...299).contains(http.statusCode) else { throw VyoraServiceError.http(http.statusCode) }
-        let root = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        let streaming = root?["streamingData"] as? [String: Any]
+        guard let http = response as? HTTPURLResponse else {
+            throw VyoraServiceError.invalidResponse
+        }
+        guard (200...299).contains(http.statusCode) else {
+            throw VyoraServiceError.http(http.statusCode)
+        }
+
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw VyoraServiceError.invalidResponse
+        }
+
+        if let playability = root["playabilityStatus"] as? [String: Any],
+           let status = playability["status"] as? String,
+           status != "OK" {
+            let reason = (playability["reason"] as? String) ?? status
+            throw NSError(
+                domain: "VyoraPlayback",
+                code: 2,
+                userInfo: [NSLocalizedDescriptionKey: "Lagu tidak dapat diputar saat ini: \\(reason)"]
+            )
+        }
+
+        let streaming = root["streamingData"] as? [String: Any]
         let formats = (streaming?["adaptiveFormats"] as? [[String: Any]] ?? [])
-            .filter { ($0["mimeType"] as? String)?.hasPrefix("audio/") == true && ($0["url"] as? String) != nil }
+            .filter {
+                let mime = $0["mimeType"] as? String ?? ""
+                return mime.hasPrefix("audio/mp4") && ($0["url"] as? String) != nil
+            }
             .sorted { ($0["bitrate"] as? Int ?? 0) > ($1["bitrate"] as? Int ?? 0) }
-        guard let raw = formats.first?["url"] as? String, let url = URL(string: raw) else {
+
+        guard
+            let rawURL = formats.first?["url"] as? String,
+            let streamURL = URL(string: rawURL),
+            streamURL.scheme == "https",
+            let host = streamURL.host,
+            host.hasSuffix(".googlevideo.com") || host == "googlevideo.com"
+        else {
             throw VyoraServiceError.noPlayableStream
         }
-        return url
+        return streamURL
     }
 
     func lyrics(for song: VyoraSong) async throws -> VyoraLyrics? {

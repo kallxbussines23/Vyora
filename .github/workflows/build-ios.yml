@@ -2,7 +2,7 @@ name: VYORA iOS Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/ios-newpipe-backend]
     paths:
       - "ios/**"
       - ".github/workflows/build-ios.yml"
@@ -36,5 +36,42 @@ jobs:
             -scheme Vyora \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/Simulator \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Upload iOS Simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vyora-iOS-Simulator
+          path: build/Simulator/Build/Products/Debug-iphonesimulator/Vyora.app
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Build unsigned iPhone app
+        run: |
+          xcodebuild \
+            -project ios/Vyora.xcodeproj \
+            -scheme Vyora \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/iPhone \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package unsigned iPhone IPA
+        run: |
+          APP_PATH="build/iPhone/Build/Products/Debug-iphoneos/Vyora.app"
+          test -d "$APP_PATH"
+          mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/Vyora.app
+          cd build/ipa
+          zip -r ../Vyora-iPhone-unsigned.ipa Payload
+
+      - name: Upload unsigned iPhone IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vyora-iPhone-unsigned-IPA
+          path: build/Vyora-iPhone-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
