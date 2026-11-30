@@ -7,11 +7,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,11 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vyorasound.app.domain.model.Song
@@ -62,7 +59,7 @@ fun NowPlayingLyricsPreview(song: Song, positionMs: Long, onClick: () -> Unit) {
     val activeIndex = lines.indexOfLast { it.timeMs <= positionMs }.coerceAtLeast(0)
 
     Box(
-        modifier = Modifier.fillMaxWidth().height(112.dp).clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 88.dp).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         if (lines.isEmpty()) {
@@ -82,51 +79,37 @@ fun NowPlayingLyricsPreview(song: Song, positionMs: Long, onClick: () -> Unit) {
                 },
                 label = "lyrics_line_slide"
             ) { currentIndex ->
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                (-1..1).forEach { offset ->
-                    val index = currentIndex + offset
-                    val active = offset == 0
-                    val line = lines.getOrNull(index)
+                    val line = lines.getOrNull(currentIndex)
                     if (line != null) {
                         Text(
                             text = line.text,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .alpha(if (active) 1f else 0.28f)
-                                .graphicsLayer {
-                                    scaleX = if (active) 1f else 0.91f
-                                    scaleY = if (active) 1f else 0.88f
-                                },
-                            color = if (active) Color.Unspecified else Color.White.copy(alpha = 0.65f),
+                                .alpha(1f),
+                            color = Color.White,
                             style = androidx.compose.ui.text.TextStyle(
-                                brush = if (active) {
-                                    Brush.linearGradient(
-                                        listOf(
-                                            Color(0xFF858585),
-                                            Color.White,
-                                            Color(0xFFBDBDBD),
-                                            Color.White
-                                        )
+                                brush = Brush.linearGradient(
+                                    listOf(
+                                        Color(0xFF858585),
+                                        Color.White,
+                                        Color(0xFFBDBDBD),
+                                        Color.White
                                     )
-                                } else {
-                                    Brush.linearGradient(listOf(Color(0xFF777777), Color(0xFFB0B0B0)))
-                                },
+                                ),
                                 fontFamily = FontFamily.SansSerif,
-                                fontWeight = if (active) FontWeight.Black else FontWeight.Bold,
-                                fontSize = if (active) 19.sp else 14.sp,
-                                letterSpacing = if (active) 0.15.sp else 0.sp,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 19.sp,
+                                letterSpacing = 0.15.sp,
                                 textAlign = TextAlign.Center
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            )
                         )
                     }
                 }
-                }
+
             }
         }
     }
