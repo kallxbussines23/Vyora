@@ -2,6 +2,7 @@ package com.vyorasound.app.network
 
 import android.content.Context
 import com.vyorasound.app.domain.model.Song
+import java.io.IOException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -34,19 +35,25 @@ object LyricsRepository {
 
             val api = NetworkModule.lrclibApiService
             val duration = (song.durationMs / 1000L).takeIf { it > 0L }?.toInt()
-            var result = runCatching {
-                api.getLyrics(
-                    trackName = song.title,
-                    artistName = song.artist,
-                    albumName = song.album?.takeIf { it.isNotBlank() },
-                    durationSeconds = duration
-                )
-            }.getOrNull()?.takeIf { it.isSuccessful }?.body()
+            val exactResponse = api.getLyrics(
+                trackName = song.title,
+                artistName = song.artist,
+                albumName = song.album?.takeIf { it.isNotBlank() },
+                durationSeconds = duration
+            )
+            if (exactResponse.code() == 429 || exactResponse.code() >= 500) {
+                throw IOException("LRCLIB sedang membatasi permintaan atau tidak tersedia.")
+            }
+            var result = exactResponse.body()
+                ?.takeIf { exactResponse.isSuccessful }
                 ?.takeIf { !it.plainLyrics.isNullOrBlank() || !it.syncedLyrics.isNullOrBlank() }
 
-            if (result == null) {
+            if (result == null && (exactResponse.isSuccessful || exactResponse.code() == 404)) {
                 val query = listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" ")
                 val response = api.searchLyrics(query)
+                if (response.code() == 429 || response.code() >= 500) {
+                    throw IOException("LRCLIB sedang membatasi permintaan atau tidak tersedia.")
+                }
                 if (response.isSuccessful) {
                     val candidates = response.body().orEmpty().filter {
                         !it.plainLyrics.isNullOrBlank() || !it.syncedLyrics.isNullOrBlank()
