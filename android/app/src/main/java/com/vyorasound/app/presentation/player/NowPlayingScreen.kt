@@ -767,53 +767,11 @@ Spacer(modifier = Modifier.height(8.dp))
         }
     }
 
-    if (showLyricsSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showLyricsSheet = false },
-            containerColor = NexaColors.Surface,
-            contentColor = NexaColors.TextPrimary
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .padding(bottom = 32.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "Lirik",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = NexaColors.TextPrimary
-                )
-                when {
-                    playerState.isLoadingExtras -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = NexaColors.Primary)
-                        }
-                    }
-                    !playerState.lyrics.isNullOrBlank() -> {
-                        Text(
-                            text = playerState.lyrics,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = NexaColors.TextPrimary
-                        )
-                    }
-                    else -> {
-                        Text(
-                            text = "Lirik belum tersedia untuk lagu ini di YouTube Music.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = NexaColors.TextSecondary
-                        )
-                    }
-                }
-            }
-        }
+    if (showLyricsSheet && song != null) {
+        LyricsBottomSheet(
+            song = song,
+            positionMs = playerState.positionMs,
+            onDismiss = { showLyricsSheet = false }
+        )
     }
-}
 }
