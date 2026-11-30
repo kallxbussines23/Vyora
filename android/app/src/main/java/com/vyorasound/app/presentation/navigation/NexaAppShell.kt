@@ -1,6 +1,16 @@
 package com.vyorasound.app.presentation.navigation
 
 import android.Manifest
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas as NativeCanvas
+import android.graphics.Paint as NativePaint
+import android.graphics.RectF
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import kotlin.math.PI
+import kotlin.math.sin
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -482,16 +492,81 @@ fun NexaAppShell(container: AppContainer) {
 }
 
 
+private data class VyoraIntroLayers(val v: Bitmap, val wave: Bitmap)
+
+private fun makeVyoraIntroLayers(context: Context): VyoraIntroLayers {
+    val source = BitmapFactory.decodeResource(context.resources, com.vyorasound.app.R.drawable.img_vyora_icon)
+        .copy(Bitmap.Config.ARGB_8888, true)
+    val width = source.width
+    val height = source.height
+    val pixels = IntArray(width * height)
+    source.getPixels(pixels, 0, width, 0, 0, width, height)
+    val corner = pixels[0]
+    val br = android.graphics.Color.red(corner).toFloat()
+    val bg = android.graphics.Color.green(corner).toFloat()
+    val bb = android.graphics.Color.blue(corner).toFloat()
+    val polygon = listOf(
+        67f to 149f, 78f to 148f, 91f to 146f, 101f to 139f,
+        108f to 126f, 114f to 111f, 120f to 105f, 128f to 108f,
+        134f to 119f, 141f to 139f, 149f to 161f, 155f to 177f,
+        162f to 181f, 170f to 177f, 179f to 164f, 188f to 153f,
+        198f to 148f, 211f to 149f, 232f to 151f, 215f to 154f,
+        201f to 156f, 190f to 161f, 182f to 174f, 173f to 187f,
+        163f to 193f, 154f to 192f, 146f to 185f, 139f to 170f,
+        131f to 149f, 124f to 133f, 119f to 126f, 114f to 132f,
+        108f to 144f, 99f to 151f, 87f to 154f, 75f to 153f
+    )
+    fun inside(px: Float, py: Float): Boolean {
+        var hit = false
+        var j = polygon.lastIndex
+        for (i in polygon.indices) {
+            val (xi, yi) = polygon[i]
+            val (xj, yj) = polygon[j]
+            if ((yi > py) != (yj > py) &&
+                px < (xj - xi) * (py - yi) / ((yj - yi).takeIf { it != 0f } ?: 0.0001f) + xi
+            ) hit = !hit
+            j = i
+        }
+        return hit
+    }
+    val vPixels = IntArray(pixels.size)
+    val wavePixels = IntArray(pixels.size)
+    val sx = 300f / width
+    val sy = 305f / height
+    for (y in 0 until height) {
+        for (x in 0 until width) {
+            val index = y * width + x
+            val color = pixels[index]
+            val r = android.graphics.Color.red(color).toFloat()
+            val g = android.graphics.Color.green(color).toFloat()
+            val b = android.graphics.Color.blue(color).toFloat()
+            val distance = kotlin.math.sqrt((r-br)*(r-br) + (g-bg)*(g-bg) + (b-bb)*(b-bb))
+            val alpha = (((distance - 10f) / 38f).coerceIn(0f, 1f) * 255f).toInt()
+            if (alpha > 0) {
+                val clean = (color and 0x00FFFFFF) or (alpha shl 24)
+                if (inside(x * sx, y * sy)) wavePixels[index] = clean
+                else vPixels[index] = clean
+            }
+        }
+    }
+    return VyoraIntroLayers(
+        Bitmap.createBitmap(vPixels, width, height, Bitmap.Config.ARGB_8888),
+        Bitmap.createBitmap(wavePixels, width, height, Bitmap.Config.ARGB_8888)
+    )
+}
+
 @Composable
 private fun VyoraIntroOverlay(revealName: Boolean) {
-    val waveProgress = remember { androidx.compose.animation.core.Animatable(0f) }
+    val context = LocalContext.current
+    val layers = remember(context) { makeVyoraIntroLayers(context) }
+    val progress = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) {
-        waveProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(1500, easing = FastOutSlowInEasing)
+        progress.animateTo(
+            1f,
+            animationSpec = tween(1750, easing = FastOutSlowInEasing)
         )
     }
-
+    val p = progress.value
     val nameOffset by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (revealName) 0f else 24f,
         animationSpec = tween(720, easing = FastOutSlowInEasing),
@@ -509,126 +584,27 @@ private fun VyoraIntroOverlay(revealName: Boolean) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Canvas(modifier = Modifier.size(220.dp)) {
-                val scale = size.width / 300f
-                val ox = (size.width - 300f * scale) / 2f
-                val oy = (size.height - 300f * scale) / 2f
-                fun point(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(
-                    ox + x * scale, oy + y * scale
-                )
-                fun logoPath(build: androidx.compose.ui.graphics.Path.() -> Unit) =
-                    androidx.compose.ui.graphics.Path().apply(build)
+                val target = RectF(0f, 0f, size.width, size.height)
+                drawIntoCanvas { canvas ->
+                    val native = canvas.nativeCanvas
+                    val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG or NativePaint.FILTER_BITMAP_FLAG)
+                    native.drawBitmap(layers.v, null, target, paint)
 
-                // Static V: its silhouette is present from the first frame.
-                val vShape = logoPath {
-                    moveTo(point(72f, 82f).x, point(72f, 82f).y)
-                    cubicTo(
-                        point(100f, 82f).x, point(100f, 82f).y,
-                        point(112f, 93f).x, point(112f, 93f).y,
-                        point(126f, 125f).x, point(126f, 125f).y
-                    )
-                    lineTo(point(150f, 230f).x, point(150f, 230f).y)
-                    lineTo(point(174f, 125f).x, point(174f, 125f).y)
-                    cubicTo(
-                        point(188f, 93f).x, point(188f, 93f).y,
-                        point(200f, 82f).x, point(200f, 82f).y,
-                        point(228f, 82f).x, point(228f, 82f).y
-                    )
+                    // Organic travel: the extracted original ribbon bends, rocks and
+                    // gently compresses as it threads through the stationary V.
+                    val waveTravel = (1f - p) * size.width * 0.34f
+                    val arc = sin(p * PI.toFloat() * 2f) * size.height * 0.045f
+                    val rotation = (1f - p) * -15f + sin(p * PI.toFloat() * 2f) * 7f
+                    val scaleX = 0.78f + 0.22f * p + sin(p * PI.toFloat()) * 0.10f
+                    val scaleY = 1.12f - 0.12f * p - sin(p * PI.toFloat()) * 0.12f
+                    native.save()
+                    native.translate(waveTravel, arc + (1f - p) * size.height * 0.025f)
+                    native.rotate(rotation, size.width / 2f, size.height / 2f)
+                    native.scale(scaleX, scaleY, size.width / 2f, size.height / 2f)
+                    native.drawBitmap(layers.wave, null, target, paint)
+                    native.restore()
                 }
-                val vBrush = androidx.compose.ui.graphics.Brush.linearGradient(
-                    colors = listOf(Color(0xFFE8CFFF), Color(0xFF9D62F5), Color(0xFFDAB8FF)),
-                    start = point(70f, 80f),
-                    end = point(230f, 230f)
-                )
-                drawPath(
-                    vShape,
-                    color = Color(0xFFAD70FF).copy(alpha = 0.20f),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 25f * scale,
-                        cap = StrokeCap.Round,
-                        join = androidx.compose.ui.graphics.StrokeJoin.Round
-                    )
-                )
-                drawPath(
-                    vShape,
-                    brush = vBrush,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 13f * scale,
-                        cap = StrokeCap.Round,
-                        join = androidx.compose.ui.graphics.StrokeJoin.Round
-                    )
-                )
-                drawPath(
-                    vShape,
-                    color = Color(0xFFF0DFFF),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 2.2f * scale,
-                        cap = StrokeCap.Round,
-                        join = androidx.compose.ui.graphics.StrokeJoin.Round
-                    )
-                )
-
-                // The original logo's ribbon waveform is its own moving layer.
-                // It begins outside the V and slides through the center gap to its
-                // final interlocked position; no square icon background is drawn.
-                val wave = logoPath {
-                    moveTo(point(70f, 151f).x, point(70f, 151f).y)
-                    cubicTo(
-                        point(98f, 151f).x, point(98f, 151f).y,
-                        point(105f, 139f).x, point(105f, 139f).y,
-                        point(116f, 116f).x, point(116f, 116f).y
-                    )
-                    cubicTo(
-                        point(130f, 88f).x, point(130f, 88f).y,
-                        point(140f, 122f).x, point(140f, 122f).y,
-                        point(151f, 158f).x, point(151f, 158f).y
-                    )
-                    cubicTo(
-                        point(163f, 193f).x, point(163f, 193f).y,
-                        point(176f, 171f).x, point(176f, 171f).y,
-                        point(190f, 153f).x, point(190f, 153f).y
-                    )
-                    cubicTo(
-                        point(202f, 139f).x, point(202f, 139f).y,
-                        point(214f, 151f).x, point(214f, 151f).y,
-                        point(230f, 151f).x, point(230f, 151f).y
-                    )
-                }
-                val travel = (1f - waveProgress.value) * 88f * scale
-                drawContext.transform.translate(left = -travel, top = 0f)
-                drawPath(
-                    wave,
-                    color = Color(0xFFB77BFF).copy(alpha = 0.28f),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 27f * scale,
-                        cap = StrokeCap.Round,
-                        join = androidx.compose.ui.graphics.StrokeJoin.Round
-                    )
-                )
-                drawPath(
-                    wave,
-                    brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                        colors = listOf(Color(0xFFDCC0FF), Color(0xFF9B5AF3), Color(0xFFE8CEFF)),
-                        start = point(70f, 110f),
-                        end = point(230f, 190f)
-                    ),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 17f * scale,
-                        cap = StrokeCap.Round,
-                        join = androidx.compose.ui.graphics.StrokeJoin.Round
-                    )
-                )
-                drawPath(
-                    wave,
-                    color = Color(0xFFF2E5FF),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 2f * scale,
-                        cap = StrokeCap.Round,
-                        join = androidx.compose.ui.graphics.StrokeJoin.Round
-                    )
-                )
-                drawContext.transform.translate(left = travel, top = 0f)
             }
-
             Spacer(Modifier.size(18.dp))
             Text(
                 text = "Vyora",
