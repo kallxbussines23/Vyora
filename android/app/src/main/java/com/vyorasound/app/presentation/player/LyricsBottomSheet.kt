@@ -43,17 +43,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import com.vyorasound.app.domain.model.Song
 import com.vyorasound.app.network.LrclibTrackDto
-import com.vyorasound.app.network.NetworkModule
+import com.vyorasound.app.network.LyricsRepository
 import com.vyorasound.app.presentation.theme.NexaColors
-import kotlinx.coroutines.delay
 
 private data class TimedLyricLine(val timeMs: Long, val text: String)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LyricsBottomSheet(song: Song, positionMs: Long, onDismiss: () -> Unit) {
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val listState = rememberLazyListState()
     var lyrics by remember(song.id) { mutableStateOf<LrclibTrackDto?>(null) }
@@ -64,35 +65,9 @@ fun LyricsBottomSheet(song: Song, positionMs: Long, onDismiss: () -> Unit) {
     LaunchedEffect(song.id, retryKey) {
         loading = true
         error = false
-        lyrics = null
         try {
-            val api = NetworkModule.lrclibApiService
-            val duration = (song.durationMs / 1000L).takeIf { it > 0L }?.toInt()
-            var result = runCatching {
-                api.getLyrics(
-                    trackName = song.title,
-                    artistName = song.artist,
-                    albumName = song.album?.takeIf { it.isNotBlank() },
-                    durationSeconds = duration
-                )
-            }.getOrNull()?.takeIf { it.isSuccessful }?.body()
-
-            if (result == null || (result.plainLyrics.isNullOrBlank() && result.syncedLyrics.isNullOrBlank())) {
-                delay(350)
-                val search = api.searchLyrics((song.title + " " + song.artist).trim())
-                if (search.isSuccessful) {
-                    val candidates = search.body().orEmpty()
-                    result = candidates.firstOrNull { candidate ->
-                        candidate.trackName.equals(song.title, ignoreCase = true) &&
-                            candidate.artistName.equals(song.artist, ignoreCase = true) &&
-                            (!candidate.plainLyrics.isNullOrBlank() || !candidate.syncedLyrics.isNullOrBlank())
-                    } ?: candidates.firstOrNull {
-                        !it.plainLyrics.isNullOrBlank() || !it.syncedLyrics.isNullOrBlank()
-                    }
-                }
-            }
-            lyrics = result
-            error = result == null
+            lyrics = LyricsRepository.getLyrics(context, song, forceRefresh = retryKey > 0)
+            error = lyrics == null
         } catch (_: Exception) {
             error = true
         } finally {
