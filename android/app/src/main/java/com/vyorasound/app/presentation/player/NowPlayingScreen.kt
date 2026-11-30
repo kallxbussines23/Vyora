@@ -5,9 +5,13 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.Settings
+import android.content.Intent
 import android.webkit.URLUtil
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -44,6 +48,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Pause
@@ -91,6 +96,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.vyorasound.app.R
+import com.vyorasound.app.service.DynamicIslandService
 import com.vyorasound.app.domain.model.Artist
 import com.vyorasound.app.domain.model.RepeatMode
 import com.vyorasound.app.domain.model.Song
@@ -130,6 +136,15 @@ fun NowPlayingScreen(
     var showQueueSheet by remember { mutableStateOf(false) }
     var showLyricsSheet by remember { mutableStateOf(false) }
     var showDownloadInfo by remember { mutableStateOf(false) }
+    var islandEnabled by remember { mutableStateOf(false) }
+    val islandPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        if (Settings.canDrawOverlays(context)) {
+            context.startService(Intent(context, DynamicIslandService::class.java))
+            islandEnabled = true
+        }
+    }
 
     val artScale by animateFloatAsState(
         targetValue = if (playerState.isPlaying) 1f else 0.93f,
@@ -250,19 +265,49 @@ fun NowPlayingScreen(
                     }
                 }
 
-                IconButton(
-                    onClick = { showQueueSheet = true },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(NexaColors.Glass)
-                        .testTag("now_playing_queue_btn")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
-                        contentDescription = "Open queue",
-                        tint = NexaColors.TextPrimary
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = {
+                            if (islandEnabled) {
+                                context.stopService(Intent(context, DynamicIslandService::class.java))
+                                islandEnabled = false
+                            } else if (Settings.canDrawOverlays(context)) {
+                                context.startService(Intent(context, DynamicIslandService::class.java))
+                                islandEnabled = true
+                            } else {
+                                islandPermissionLauncher.launch(
+                                    Intent(
+                                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        Uri.parse("package:${context.packageName}")
+                                    )
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(if (islandEnabled) NexaColors.Primary.copy(alpha = 0.24f) else NexaColors.Glass)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.GraphicEq,
+                            contentDescription = if (islandEnabled) "Matikan Dynamic Island" else "Aktifkan Dynamic Island",
+                            tint = if (islandEnabled) NexaColors.Primary else NexaColors.TextPrimary
+                        )
+                    }
+                    IconButton(
+                        onClick = { showQueueSheet = true },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(NexaColors.Glass)
+                            .testTag("now_playing_queue_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                            contentDescription = "Open queue",
+                            tint = NexaColors.TextPrimary
+                        )
+                    }
                 }
             }
 
