@@ -120,10 +120,13 @@ fun NexaAppShell(container: AppContainer) {
     var showYouTubeSignIn by remember { mutableStateOf(false) }
     var showYouTubeDisconnectConfirm by remember { mutableStateOf(false) }
     var showVyoraIntro by remember { mutableStateOf(true) }
+    var revealVyoraLogo by remember { mutableStateOf(false) }
     var revealVyoraName by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(850)
+        kotlinx.coroutines.delay(1050)
+        revealVyoraLogo = true
+        kotlinx.coroutines.delay(520)
         revealVyoraName = true
         kotlinx.coroutines.delay(1250)
         showVyoraIntro = false
@@ -379,7 +382,7 @@ fun NexaAppShell(container: AppContainer) {
                 enter = fadeIn(tween(180)),
                 exit = fadeOut(tween(260))
             ) {
-                VyoraIntroOverlay(revealName = revealVyoraName)
+                VyoraIntroOverlay(revealLogo = revealVyoraLogo, revealName = revealVyoraName)
             }
 
             // Full-Screen Now Playing Overlay
@@ -483,7 +486,7 @@ fun NexaAppShell(container: AppContainer) {
 
 
 @Composable
-private fun VyoraIntroOverlay(revealName: Boolean) {
+private fun VyoraIntroOverlay(revealLogo: Boolean, revealName: Boolean) {
     val transition = rememberInfiniteTransition(label = "vyora_wave")
     val phase by transition.animateFloat(
         initialValue = 0f,
@@ -493,6 +496,11 @@ private fun VyoraIntroOverlay(revealName: Boolean) {
             repeatMode = RepeatMode.Restart
         ),
         label = "wave_phase"
+    )
+    val logoProgress by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (revealLogo) 1f else 0f,
+        animationSpec = tween(720, easing = FastOutSlowInEasing),
+        label = "logo_merge"
     )
     val nameOffset by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (revealName) 0f else 22f,
@@ -514,37 +522,48 @@ private fun VyoraIntroOverlay(revealName: Boolean) {
                 modifier = Modifier.size(164.dp, 142.dp),
                 contentAlignment = Alignment.Center
             ) {
+                // The launcher artwork assembles from the moving waveform.
                 Image(
                     painter = painterResource(id = com.vyorasound.app.R.drawable.img_vyora_icon),
                     contentDescription = "Ikon aplikasi Vyora",
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = logoProgress
+                            scaleX = 0.72f + 0.28f * logoProgress
+                            scaleY = 0.72f + 0.28f * logoProgress
+                        },
                     contentScale = ContentScale.Fit
                 )
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val accent = Color(0xFFFFC94A)
-                    val centerY = size.height * (0.53f + 0.025f * kotlin.math.sin(phase * Math.PI * 2).toFloat())
-                    val barCount = nineBars
-                    val gap = size.width * 0.018f
-                    val barWidth = size.width * 0.026f
-                    val total = barCount * barWidth + (barCount - 1) * gap
-                    val startX = (size.width - total) / 2f
-                    for (index in 0 until barCount) {
-                        val travel = (phase * (barCount + 2) + index) % (barCount + 2)
-                        val envelope = kotlin.math.max(
-                            0.16f,
-                            1f - kotlin.math.abs(travel - (barCount + 1) / 2f) / ((barCount + 1) / 2f)
+                if (logoProgress < 0.98f) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val progress = logoProgress
+                        val waveColor = Color(0xFFBFA0FF)
+                        val glowColor = Color(0xFF8B5CF6)
+                        val centerY = size.height * 0.52f
+                        val travel = (phase * 1.35f + progress * 0.9f) % 1.8f
+                        val amplitude = size.height * (0.12f * (1f - progress) + 0.025f)
+                        val path = androidx.compose.ui.graphics.Path()
+                        val steps = 100
+                        for (i in 0..steps) {
+                            val x = size.width * i / steps
+                            val normalized = i.toFloat() / steps
+                            val envelope = kotlin.math.sin(normalized * Math.PI).toFloat()
+                            val y = centerY + kotlin.math.sin(
+                                normalized * Math.PI * 3.2 + travel * Math.PI * 2
+                            ).toFloat() * amplitude * envelope
+                            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                        }
+                        val waveAlpha = 1f - progress * 0.72f
+                        drawPath(
+                            path = path,
+                            color = glowColor.copy(alpha = waveAlpha * 0.38f),
+                            style = Stroke(width = size.height * 0.095f, cap = StrokeCap.Round)
                         )
-                        val pulse = 0.35f + 0.65f * kotlin.math.abs(
-                            kotlin.math.sin((phase * 6.283f) + index * 0.82f)
-                        )
-                        val height = size.height * 0.16f * envelope * pulse
-                        val x = startX + index * (barWidth + gap)
-                        drawLine(
-                            color = accent,
-                            start = androidx.compose.ui.geometry.Offset(x, centerY - height / 2f),
-                            end = androidx.compose.ui.geometry.Offset(x, centerY + height / 2f),
-                            strokeWidth = barWidth,
-                            cap = StrokeCap.Round
+                        drawPath(
+                            path = path,
+                            color = waveColor.copy(alpha = waveAlpha),
+                            style = Stroke(width = size.height * 0.045f, cap = StrokeCap.Round)
                         )
                     }
                 }
