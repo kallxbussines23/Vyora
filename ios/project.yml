@@ -1,0 +1,23 @@
+name: Vyora
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+targets:
+  Vyora:
+    type: application
+    platform: iOS
+    sources:
+      - path: Vyora
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vyorasound.ios
+        PRODUCT_NAME: Vyora
+        INFOPLIST_FILE: Vyora/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_EMIT_LOC_STRINGS: YES
