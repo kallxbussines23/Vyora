@@ -87,7 +87,7 @@ class InnerTubeMusicRepository(
     private val streamProber: StreamProber = OkHttpStreamProber(NetworkModule.streamOkHttpClient),
     private val noLoginFallbackResolver: NoLoginFallbackResolver = PublicApiNoLoginFallbackResolver(),
     private val authProvider: YouTubeAuthProvider = NoOpYouTubeAuthProvider,
-    private val ableStyleStreamResolver: AbleStyleStreamResolver = AbleStyleStreamResolver()
+    private val resolvedProgressiveStreamResolver: AbleStyleStreamResolver = AbleStyleStreamResolver()
 ) : MusicRepository {
 
     private data class CacheEntry<T>(val value: T, val expiresAtMs: Long)
@@ -407,8 +407,8 @@ class InnerTubeMusicRepository(
                 return@withContext Result.success(cached)
             }
 
-            val ableStyleStream = try {
-                ableStyleStreamResolver.resolve(videoId)
+            val resolvedProgressiveStream = try {
+                resolvedProgressiveStreamResolver.resolve(videoId)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -417,15 +417,15 @@ class InnerTubeMusicRepository(
                 )
                 null
             }
-            if (ableStyleStream != null) {
+            if (resolvedProgressiveStream != null) {
                 // Match AbleMusicPlayer: trust NewPipe's selected progressive URL.
                 // A tiny preflight Range request is not representative of the actual
                 // chunked download and can be rejected despite a valid extracted stream.
-                streamCache.put(videoId, ableStyleStream)
+                streamCache.put(videoId, resolvedProgressiveStream)
                 PlaybackDiagnostics.i(
-                    "AbleStyleStreamCached | videoId=$videoId | itag=${ableStyleStream.itag} | bitrate=${ableStyleStream.bitrate}"
+                    "AbleStyleStreamCached | videoId=$videoId | itag=${resolvedProgressiveStream.itag} | bitrate=${resolvedProgressiveStream.bitrate}"
                 )
-                return@withContext Result.success(ableStyleStream)
+                return@withContext Result.success(resolvedProgressiveStream)
             }
             // Preserve the existing InnerTube player-resolution path as fallback.
             ensureVisitorData()
