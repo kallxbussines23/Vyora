@@ -364,14 +364,16 @@ fun PosterMakerScreen(
                 }
             }
 
-            if (photo != null) {
-                item {
+            item {
+                if (photo != null) {
                     Text("Ukuran cover", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                     Text("Atur besar atau kecil semua kartu musik.", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                     Slider(value = coverScale, onValueChange = { coverScale = it }, valueRange = 0.72f..1.08f)
                     Text("${(coverScale * 100).toInt()}%", color = NexaColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
                 }
-                item {
+            }
+            item {
+                if (photo != null) {
                     Text("Rasio poster", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         listOf("9:16" to (9f / 16f), "4:5" to (4f / 5f), "1:1" to 1f).forEach { (label, ratio) ->
@@ -381,9 +383,7 @@ fun PosterMakerScreen(
                                     containerColor = if (kotlin.math.abs(posterRatio - ratio) < 0.01f) NexaColors.Primary else NexaColors.SurfaceHigh
                                 ),
                                 modifier = Modifier.weight(1f)
-                            ) {
-                                Text(label, maxLines = 1)
-                            }
+                            ) { Text(label, maxLines = 1) }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -415,8 +415,8 @@ fun PosterMakerScreen(
                     }
                 }
             }
-            if (photo != null) {
-                item {
+            item {
+                if (photo != null) {
                     Text("Posisi foto", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                     Text("Atur titik fokus horizontal dan vertikal.", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                     Text("Horizontal", color = NexaColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
