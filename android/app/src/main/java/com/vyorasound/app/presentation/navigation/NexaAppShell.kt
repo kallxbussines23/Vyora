@@ -133,13 +133,10 @@ fun NexaAppShell(container: AppContainer) {
     var showYouTubeSignIn by remember { mutableStateOf(false) }
     var showYouTubeDisconnectConfirm by remember { mutableStateOf(false) }
     var showVyoraIntro by remember { mutableStateOf(true) }
-    var revealVyoraName by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        // Let the one-shot animated WebP finish before revealing the app name.
-        kotlinx.coroutines.delay(9800)
-        revealVyoraName = true
-        kotlinx.coroutines.delay(1000)
+        // Keep the intro visible for the full animation, then dismiss it.
+        kotlinx.coroutines.delay(10000)
         showVyoraIntro = false
     }
 
@@ -393,7 +390,7 @@ fun NexaAppShell(container: AppContainer) {
                 enter = fadeIn(tween(180)),
                 exit = fadeOut(tween(260))
             ) {
-                VyoraIntroOverlay(revealName = revealVyoraName)
+                VyoraIntroOverlay()
             }
 
             // Full-Screen Now Playing Overlay
@@ -497,64 +494,39 @@ fun NexaAppShell(container: AppContainer) {
 
 
 @Composable
-private fun VyoraIntroOverlay(revealName: Boolean) {
-    Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF09090D)),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            androidx.compose.ui.viewinterop.AndroidView(
-                modifier = Modifier.fillMaxWidth(0.82f).aspectRatio(16f / 9f),
-                factory = { context ->
-                    android.widget.ImageView(context).apply {
-                        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                            val source = android.graphics.ImageDecoder.createSource(context.resources, com.vyorasound.app.R.drawable.vyora_intro)
-                            val drawable = android.graphics.ImageDecoder.decodeDrawable(source)
-                            setImageDrawable(drawable)
-                            (drawable as? android.graphics.drawable.AnimatedImageDrawable)?.apply {
-                                repeatCount = 0
-                                start()
-                            }
-                        } else {
-                            setImageResource(com.vyorasound.app.R.drawable.vyora_intro)
-                        }
+@Composable
+private fun VyoraIntroOverlay() {
+    androidx.compose.ui.viewinterop.AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { context ->
+            android.widget.ImageView(context).apply {
+                // Fill the screen without a scale animation; preserve aspect ratio and crop edges.
+                scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    val source = android.graphics.ImageDecoder.createSource(context.resources, com.vyorasound.app.R.drawable.vyora_intro)
+                    val drawable = android.graphics.ImageDecoder.decodeDrawable(source)
+                    setImageDrawable(drawable)
+                    (drawable as? android.graphics.drawable.AnimatedImageDrawable)?.apply {
+                        repeatCount = 0
+                        start()
                     }
-                },
-                update = { view ->
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        (view.drawable as? android.graphics.drawable.AnimatedImageDrawable)?.let {
-                            if (!it.isRunning) it.start()
-                        }
-                    }
-                },
-                onRelease = { view ->
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        (view.drawable as? android.graphics.drawable.AnimatedImageDrawable)?.stop()
-                    }
+                } else {
+                    setImageResource(com.vyorasound.app.R.drawable.vyora_intro)
                 }
-            )
-            Spacer(Modifier.size(18.dp))
-            val nameOffset by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (revealName) 0f else 24f,
-                animationSpec = tween(720, easing = FastOutSlowInEasing),
-                label = "name_slide"
-            )
-            val nameAlpha by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (revealName) 1f else 0f,
-                animationSpec = tween(720, easing = FastOutSlowInEasing),
-                label = "name_fade"
-            )
-            Text(
-                text = "Vyora",
-                color = Color.White,
-                fontFamily = FontFamily(Font(com.vyorasound.app.R.font.outfit)),
-                fontSize = 36.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.1.sp,
-                modifier = Modifier.graphicsLayer { translationY = nameOffset; alpha = nameAlpha }
-            )
+            }
+        },
+        update = { view ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                (view.drawable as? android.graphics.drawable.AnimatedImageDrawable)?.let {
+                    if (!it.isRunning) it.start()
+                }
+            }
+        },
+        onRelease = { view ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                (view.drawable as? android.graphics.drawable.AnimatedImageDrawable)?.stop()
+            }
         }
-    }
+    )
 }
