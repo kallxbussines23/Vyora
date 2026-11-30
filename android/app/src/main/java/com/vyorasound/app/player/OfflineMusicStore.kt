@@ -133,7 +133,7 @@ class OfflineMusicStore(context: Context) {
                 lastError = error
                 val completeDespiteReset = expectedTotal > 0L && temporary.length() == expectedTotal
                 if (completeDespiteReset) break
-                if (attempt == 4) throw error
+                if (error !is java.io.IOException || attempt == 4) throw error
                 kotlinx.coroutines.delay(700L * (attempt + 1))
             } finally {
                 connection?.disconnect()
