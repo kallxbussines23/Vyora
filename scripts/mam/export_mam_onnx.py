@@ -124,9 +124,19 @@ def export_models(mam_root: Path, output: Path) -> None:
     torch.set_num_threads(2)
     generator = networks.get_generator_m2m(seg="sam_vit_b", m2m="sam_decoder_deep")
     checkpoint = torch.load(str(mam_path), map_location="cpu", weights_only=False)
-    generator.m2m.load_state_dict(
-        utils.remove_prefix_state_dict(checkpoint["state_dict"]), strict=True
-    )
+    raw_state = utils.remove_prefix_state_dict(checkpoint["state_dict"])
+    # The published HF checkpoint stores the complete generator state under
+    # "m2m.*" and "seg_model.*". The SAM weights are supplied separately from
+    # the official SAM ViT-B checkpoint, so load only the MAM decoder section.
+    if any(key.startswith("m2m.") for key in raw_state):
+        m2m_state = {
+            key[len("m2m."):]: value
+            for key, value in raw_state.items()
+            if key.startswith("m2m.")
+        }
+    else:
+        m2m_state = raw_state
+    generator.m2m.load_state_dict(m2m_state, strict=True)
     generator.eval()
     sam = generator.seg_model.eval()
     output.mkdir(parents=True, exist_ok=True)
