@@ -132,6 +132,9 @@ fun PosterMakerScreen(
     val selectedSongs = remember { mutableStateListOf<Song>() }
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }
+    var coverScale by remember { mutableFloatStateOf(1f) }
+    var posterRatio by remember { mutableFloatStateOf(9f / 14f) }
+    var fitPhoto by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var pendingExport by remember { mutableStateOf<Bitmap?>(null) }
     var photoError by remember { mutableStateOf<String?>(null) }
@@ -225,7 +228,7 @@ fun PosterMakerScreen(
                         }
                     } else {
                         Box(
-                            modifier = Modifier.fillMaxWidth().aspectRatio(9f / 14f)
+                            modifier = Modifier.fillMaxWidth().aspectRatio(posterRatio)
                                 .clip(RoundedCornerShape(12.dp))
                                 .pointerInput(photo) {
                                     detectDragGestures { change, drag ->
@@ -238,18 +241,18 @@ fun PosterMakerScreen(
                             Image(
                                 bitmap = photo!!.asImageBitmap(),
                                 contentDescription = "Pratinjau foto poster",
-                                contentScale = ContentScale.Crop,
+                                contentScale = if (fitPhoto) ContentScale.Fit else ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize().graphicsLayer {
                                     translationX = panX * size.width * 0.18f
                                     translationY = panY * size.height * 0.18f
                                 }
                             )
-                            PosterPreviewOverlay(selectedSongs.toList())
+                            PosterPreviewOverlay(selectedSongs.toList(), coverScale)
                             foreground?.let { cutout ->
                                 Image(
                                     bitmap = cutout.asImageBitmap(),
                                     contentDescription = "Objek utama di lapisan depan",
-                                    contentScale = ContentScale.Crop,
+                                    contentScale = if (fitPhoto) ContentScale.Fit else ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize().graphicsLayer {
                                         translationX = panX * size.width * 0.18f
                                         translationY = panY * size.height * 0.18f
@@ -361,7 +364,7 @@ fun PosterMakerScreen(
                 }
             }
 
-            if (photo != null) {
+${controls}            if (photo != null) {
                 item {
                     Text("Posisi foto", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                     Text("Atur titik fokus horizontal dan vertikal.", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
@@ -380,7 +383,7 @@ fun PosterMakerScreen(
                             scope.launch {
                                 isSaving = true
                                 val covers = withContext(Dispatchers.IO) { songs.associate { it.id to downloadPosterCover(it.thumbnailUrl) } }
-                                val poster = withContext(Dispatchers.Default) { renderVyoraPoster(source, songs, panX, panY, covers, foreground) }
+                                val poster = withContext(Dispatchers.Default) { renderVyoraPoster(source, songs, panX, panY, covers, foreground, posterRatio, fitPhoto, coverScale) }
                                 pendingExport = poster
                                 isSaving = false
                                 savePicker.launch("Vyora-Music-Poster.png")
@@ -402,7 +405,7 @@ fun PosterMakerScreen(
 }
 
 @Composable
-private fun PosterPreviewOverlay(songs: List<Song>) {
+private fun PosterPreviewOverlay(songs: List<Song>, coverScale: Float) {
     Box(
         Modifier.fillMaxSize().background(
             androidx.compose.ui.graphics.Brush.verticalGradient(
@@ -425,6 +428,8 @@ private fun PosterPreviewOverlay(songs: List<Song>) {
             Column(
                 modifier = placements[index].fillMaxWidth(0.455f)
                     .graphicsLayer {
+                        scaleX = coverScale
+                        scaleY = coverScale
                         rotationZ = when (index) { 0 -> -5f; 1 -> 4f; 2 -> 3f; else -> -4f }
                         shadowElevation = 22f
                     }
@@ -489,14 +494,25 @@ private fun PosterPreviewOverlay(songs: List<Song>) {
     }
 }
 
-private fun renderVyoraPoster(source: Bitmap, songs: List<Song>, panX: Float, panY: Float, covers: Map<String, Bitmap?>, foreground: Bitmap?): Bitmap {
+private fun renderVyoraPoster(
+    source: Bitmap,
+    songs: List<Song>,
+    panX: Float,
+    panY: Float,
+    covers: Map<String, Bitmap?>,
+    foreground: Bitmap?,
+    posterRatio: Float,
+    fitPhoto: Boolean,
+    coverScale: Float
+): Bitmap {
     val width = 1080
-    val height = 1680
+    val height = (width / posterRatio.coerceIn(0.5625f, 1f)).toInt().coerceIn(1080, 1920)
     val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = AndroidCanvas(output)
     canvas.drawColor(AndroidColor.BLACK)
 
-    val scale = max(width.toFloat() / source.width, height.toFloat() / source.height)
+    val scale = if (fitPhoto) min(width.toFloat() / source.width, height.toFloat() / source.height)
+        else max(width.toFloat() / source.width, height.toFloat() / source.height)
     val drawWidth = source.width * scale
     val drawHeight = source.height * scale
     val extraX = max(0f, drawWidth - width)
@@ -538,6 +554,9 @@ private fun renderVyoraPoster(source: Bitmap, songs: List<Song>, panX: Float, pa
     val controlPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFF4F4F7.toInt(); textSize = 34f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
+    val cardCanvasScale = (height.toFloat() / 1680f) * coverScale
+    canvas.save()
+    canvas.scale(cardCanvasScale, cardCanvasScale)
     songs.take(4).forEachIndexed { index, song ->
         val r = layouts[index]
         canvas.save()
@@ -597,6 +616,7 @@ private fun renderVyoraPoster(source: Bitmap, songs: List<Song>, panX: Float, pa
         canvas.drawText("▶", r.right - 112f, r.bottom - 28f, controlPaint)
         canvas.restore()
     }
+    canvas.restore()
 
     // Draw the segmented subject after all music cards so the person is physically in front.
     if (foreground != null) {
