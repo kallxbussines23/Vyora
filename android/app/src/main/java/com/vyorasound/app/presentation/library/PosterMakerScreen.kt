@@ -415,6 +415,7 @@ fun PosterMakerScreen(
                     }
                 }
             }
+            if (photo != null) {
                 item {
                     Text("Posisi foto", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                     Text("Atur titik fokus horizontal dan vertikal.", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
