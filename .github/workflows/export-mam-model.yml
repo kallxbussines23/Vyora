@@ -2,6 +2,11 @@ name: Export Matting-Anything model pack
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/mam/**"
+      - ".github/workflows/export-mam-model.yml"
 
 permissions:
   contents: read
