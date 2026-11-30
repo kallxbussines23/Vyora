@@ -155,6 +155,30 @@ class DetailViewModel(
         }
     }
 
+    fun downloadAllSongs(onReady: (List<com.vyorasound.app.domain.model.Song>) -> Unit) {
+        viewModelScope.launch {
+            val payload = _uiState.value.payload
+            val songs = when (payload) {
+                is DetailPayload.AlbumContent -> payload.detail.songs
+                is DetailPayload.PlaylistContent -> {
+                    val collected = payload.detail.songs.toMutableList()
+                    var token = payload.detail.continuation
+                    var pages = 0
+                    while (token != null && pages < 100) {
+                        val next = musicRepository.getPlaylistDetail(id, continuation = token).getOrNull()
+                            ?: break
+                        collected += next.songs
+                        token = next.continuation
+                        pages++
+                    }
+                    collected.distinctBy { it.id }
+                }
+                else -> emptyList()
+            }
+            if (songs.isNotEmpty()) onReady(songs)
+        }
+    }
+
     fun loadMorePlaylistTracks() {
         val current = (_uiState.value.payload as? DetailPayload.PlaylistContent) ?: return
         val token = current.detail.continuation ?: return
