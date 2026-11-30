@@ -99,9 +99,9 @@ internal object PosterMamModelStore {
             val hashes = manifest.optJSONObject("files") ?: throw IllegalStateException("Manifest SHA-256 tidak ditemukan")
             for (name in requiredFiles) {
                 val expected = hashes.optString(name)
-                if (!expected.matches(Regex("^[a-fA-F0-9]{64}$"))) throw IllegalStateException("Hash ${name tidak valid")
+                if (!expected.matches(Regex("^[a-fA-F0-9]{64}$"))) throw IllegalStateException("Hash ${name} tidak valid")
                 val actual = sha256(File(stage, name))
-                if (!actual.equals(expected, ignoreCase = true)) throw IllegalStateException("Verifikasi SHA-256 ${name gagal")
+                if (!actual.equals(expected, ignoreCase = true)) throw IllegalStateException("Verifikasi SHA-256 ${name} gagal")
             }
             File(stage, ".ready").writeText(FORMAT)
             val destination = directory(context)
