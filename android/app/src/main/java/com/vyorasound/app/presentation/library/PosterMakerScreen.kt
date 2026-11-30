@@ -126,6 +126,28 @@ private fun applyPosterBrush(
     return output
 }
 
+private fun applyPosterBrushStroke(
+    source: Bitmap,
+    mask: Bitmap,
+    fromX: Float,
+    fromY: Float,
+    toX: Float,
+    toY: Float,
+    radius: Float,
+    add: Boolean
+): Bitmap {
+    val dx = toX - fromX
+    val dy = toY - fromY
+    val distance = kotlin.math.sqrt(dx * dx + dy * dy)
+    val steps = kotlin.math.ceil(distance / maxOf(4f, radius * 0.32f)).toInt().coerceIn(1, 512)
+    var result = mask
+    for (step in 0..steps) {
+        val f = step.toFloat() / steps
+        result = applyPosterBrush(source, result, fromX + dx * f, fromY + dy * f, radius, add)
+    }
+    return result
+}
+
 private fun decodePosterPhoto(context: android.content.Context, uri: Uri): Bitmap? {
     return try {
         if (android.os.Build.VERSION.SDK_INT >= 28) {
@@ -186,6 +208,9 @@ fun PosterMakerScreen(
     var selectedPlaylist by remember { mutableStateOf<Playlist?>(null) }
     val selectedSongs = remember { mutableStateListOf<Song>() }
     val frontSongIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    LaunchedEffect(selectedSongs.map { it.id }) {
+        frontSongIds.retainAll(selectedSongs.map { it.id }.toSet())
+    }
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }
     var coverScale by remember { mutableFloatStateOf(1f) }
@@ -204,7 +229,9 @@ fun PosterMakerScreen(
                 decodePosterPhoto(context, uri)
             }
             photo = decoded
-            foreground = null
+            foreground = decoded?.let {
+                Bitmap.createBitmap(it.width, it.height, Bitmap.Config.ARGB_8888)
+            }
             foregroundRevision++
             brushMode = false
             usedFallbackSegmentation = false
@@ -212,13 +239,19 @@ fun PosterMakerScreen(
             isLoadingPhoto = false
             if (decoded != null) {
                 isSegmenting = true
-                val objectCutout = PosterObjectSegmenter.extractForeground(context, decoded)
-                foreground = objectCutout ?: withContext(Dispatchers.Default) {
-                    usedFallbackSegmentation = true
-                    extractPersonForeground(context, decoded)
+                try {
+                    val objectCutout = PosterObjectSegmenter.extractForeground(context, decoded)
+                    val fallbackCutout = if (objectCutout == null) {
+                        usedFallbackSegmentation = true
+                        withContext(Dispatchers.Default) { extractPersonForeground(context, decoded) }
+                    } else null
+                    foreground = objectCutout ?: fallbackCutout ?: Bitmap.createBitmap(
+                        decoded.width, decoded.height, Bitmap.Config.ARGB_8888
+                    )
+                } finally {
+                    isSegmenting = false
+                    foregroundRevision++
                 }
-                isSegmenting = false
-                foregroundRevision++
             }
             panX = 0f
             panY = 0f
@@ -310,7 +343,12 @@ fun PosterMakerScreen(
                             modifier = Modifier.fillMaxWidth().aspectRatio(posterRatio)
                                 .clip(RoundedCornerShape(12.dp))
                                 .pointerInput(photo, brushMode, brushAddMode, brushSize, fitPhoto, posterRatio) {
-                                    detectDragGestures { change, drag ->
+                                    var previousBrushPoint: androidx.compose.ui.geometry.Offset? = null
+                                    detectDragGestures(
+                                        onDragStart = { previousBrushPoint = it },
+                                        onDragEnd = { previousBrushPoint = null },
+                                        onDragCancel = { previousBrushPoint = null }
+                                    ) { change, drag ->
                                         change.consume()
                                         val currentPhoto = photo
                                         if (brushMode && currentPhoto != null && foreground != null) {
@@ -324,11 +362,18 @@ fun PosterMakerScreen(
                                                     .coerceIn(0f, 1f) * (currentPhoto.width - 1)
                                                 val sourceY = ((point.y - imageRect.top) / imageRect.height())
                                                     .coerceIn(0f, 1f) * (currentPhoto.height - 1)
-                                                foreground = applyPosterBrush(
-                                                    currentPhoto, foreground!!, sourceX, sourceY, brushSize, brushAddMode
+                                                val previous = previousBrushPoint ?: point
+                                                val fromX = ((previous.x - imageRect.left) / imageRect.width())
+                                                    .coerceIn(0f, 1f) * (currentPhoto.width - 1)
+                                                val fromY = ((previous.y - imageRect.top) / imageRect.height())
+                                                    .coerceIn(0f, 1f) * (currentPhoto.height - 1)
+                                                foreground = applyPosterBrushStroke(
+                                                    currentPhoto, foreground!!, fromX, fromY,
+                                                    sourceX, sourceY, brushSize, brushAddMode
                                                 )
                                                 foregroundRevision++
                                             }
+                                            previousBrushPoint = point
                                         } else if (!brushMode) {
                                             panX = (panX + drag.x / size.width * 2f).coerceIn(-1f, 1f)
                                             panY = (panY + drag.y / size.height * 2f).coerceIn(-1f, 1f)
@@ -462,16 +507,32 @@ fun PosterMakerScreen(
                     selectedSongs.forEach { song ->
                         Row(
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                .background(NexaColors.SurfaceHigh).padding(horizontal = 10.dp, vertical = 6.dp),
+                                .background(NexaColors.SurfaceHigh).padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(Modifier.weight(1f)) {
+                            NexaArtwork(
+                                url = song.thumbnailUrl,
+                                contentDescription = song.title,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.size(42.dp)
+                            )
+                            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                                 Text(song.title, color = NexaColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(if (song.id in frontSongIds) "Di depan objek" else "Di belakang objek", color = NexaColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    if (song.id in frontSongIds) "Layer depan · melewati objek" else "Layer belakang · tertutup objek",
+                                    color = NexaColors.TextSecondary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1
+                                )
                             }
                             Button(
-                                onClick = { if (song.id in frontSongIds) frontSongIds.remove(song.id) else frontSongIds.add(song.id) },
-                                colors = ButtonDefaults.buttonColors(containerColor = if (song.id in frontSongIds) NexaColors.Primary else NexaColors.SurfaceHigh)
+                                onClick = {
+                                    if (song.id in frontSongIds) frontSongIds.remove(song.id)
+                                    else frontSongIds.add(song.id)
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (song.id in frontSongIds) NexaColors.Primary else NexaColors.SurfaceHigh
+                                )
                             ) { Text(if (song.id in frontSongIds) "Depan" else "Belakang") }
                         }
                     }
@@ -480,7 +541,7 @@ fun PosterMakerScreen(
             item {
                 if (photo != null && foreground != null) {
                     Text("Perbaiki potongan objek", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                    Text("Kuas bekerja langsung pada foto asli. Tambah bagian yang hilang atau hapus background yang masih tertinggal.", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text("Kuas bekerja langsung pada foto asli. Tambahkan objek yang terlewat atau hapus bagian background. Tetap bisa dipakai saat AI belum berhasil memisahkan objek.", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = { brushMode = !brushMode },
