@@ -648,6 +648,48 @@ fun PosterMakerScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = NexaColors.SurfaceHigh)
                         ) { Text("Ulangi AI") }
                     }
+                    Button(
+                        onClick = {
+                            val currentPhoto = photo
+                            val currentMask = foreground
+                            if (currentPhoto != null && currentMask != null && !isSegmenting) {
+                                scope.launch {
+                                    isSegmenting = true
+                                    brushMode = false
+                                    modelDownloadProgress = null
+                                    try {
+                                        val refined = PosterObjectSegmenter.refineForeground(
+                                            context, currentPhoto, currentMask
+                                        ) { progress ->
+                                            scope.launch(Dispatchers.Main.immediate) {
+                                                modelDownloadProgress = progress
+                                            }
+                                        }
+                                        if (refined != null) {
+                                            foreground = refined
+                                            segmentationMessage = "Potongan disempurnakan. Area yang kurang dan berlebih sudah dievaluasi ulang."
+                                        } else {
+                                            segmentationMessage = "Penyempurnaan gagal. Potongan sebelumnya tetap dipertahankan."
+                                        }
+                                    } finally {
+                                        isSegmenting = false
+                                        modelDownloadProgress = null
+                                        foregroundRevision++
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !isSegmenting,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = NexaColors.Primary)
+                    ) {
+                        Text(if (isSegmenting) "Menyempurnakan potongan…" else "Perbaiki & Sempurnakan Potongan")
+                    }
+                    Text(
+                        "AI mengevaluasi ulang mask yang sekarang pada resolusi lebih tinggi. Hasil lama digabungkan dengan prediksi baru agar koreksi yang sudah ada tidak langsung dibuang.",
+                        color = NexaColors.TextSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = { brushAddMode = true },

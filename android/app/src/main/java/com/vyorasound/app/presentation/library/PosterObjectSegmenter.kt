@@ -43,6 +43,7 @@ internal data class PosterModelDownloadProgress(
 internal object PosterObjectSegmenter {
     private const val TAG = "VyoraPPMatting"
     private const val INPUT_MAX_SHORT_SIDE = 512
+    private const val REFINEMENT_MAX_SHORT_SIDE = 768
     private const val DIMENSION_MULTIPLE = 32
 
     private const val MODEL_FILE_NAME = "ppmatting_v1.onnx"
@@ -69,6 +70,63 @@ internal object PosterObjectSegmenter {
     } catch (error: Exception) {
         Log.e(TAG, "PP-MattingV1 gagal dijalankan", error)
         null
+    }
+
+    suspend fun refineForeground(
+        context: Context,
+        bitmap: Bitmap,
+        currentForeground: Bitmap,
+        onDownloadProgress: (PosterModelDownloadProgress) -> Unit = {}
+    ): Bitmap? = try {
+        val model = withContext(Dispatchers.IO) {
+            ensureModel(context.applicationContext, onDownloadProgress)
+        }
+        withContext(Dispatchers.Default) {
+            // Re-evaluate at a higher input resolution, then reconcile with the current mask.
+            // The existing cutout is never discarded: uncertain edges retain more of its alpha,
+            // while confident model predictions are allowed to correct missing/excess regions.
+            val refreshed = runModel(model, bitmap, REFINEMENT_MAX_SHORT_SIDE)
+            try {
+                mergeRefinedAlpha(bitmap, currentForeground, refreshed)
+            } finally {
+                if (!refreshed.isRecycled) refreshed.recycle()
+            }
+        }
+    } catch (error: OutOfMemoryError) {
+        Log.e(TAG, "Memori tidak cukup untuk menyempurnakan potongan", error)
+        null
+    } catch (error: Exception) {
+        Log.e(TAG, "Penyempurnaan PP-MattingV1 gagal", error)
+        null
+    }
+
+    private fun mergeRefinedAlpha(
+        source: Bitmap,
+        previous: Bitmap,
+        refreshed: Bitmap
+    ): Bitmap {
+        require(previous.width == source.width && previous.height == source.height)
+        require(refreshed.width == source.width && refreshed.height == source.height)
+        val count = source.width * source.height
+        val sourcePixels = IntArray(count)
+        val previousPixels = IntArray(count)
+        val refreshedPixels = IntArray(count)
+        val output = IntArray(count)
+        source.getPixels(sourcePixels, 0, source.width, 0, 0, source.width, source.height)
+        previous.getPixels(previousPixels, 0, source.width, 0, 0, source.width, source.height)
+        refreshed.getPixels(refreshedPixels, 0, source.width, 0, 0, source.width, source.height)
+        for (i in 0 until count) {
+            val oldAlpha = (previousPixels[i] ushr 24) and 0xFF
+            val modelAlpha = (refreshedPixels[i] ushr 24) and 0xFF
+            val confidence = kotlin.math.abs(modelAlpha - 127.5f) / 127.5f
+            val modelWeight = 0.30f + 0.50f * confidence
+            val mergedAlpha = (oldAlpha * (1f - modelWeight) + modelAlpha * modelWeight)
+                .roundToInt().coerceIn(0, 255)
+            output[i] = (sourcePixels[i] and 0x00FFFFFF) or (mergedAlpha shl 24)
+        }
+        return Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888).apply {
+            setPixels(output, 0, source.width, 0, 0, source.width, source.height)
+        }
     }
 
     private fun ensureModel(
@@ -228,7 +286,7 @@ internal object PosterObjectSegmenter {
         val height: Int
     )
 
-    private fun prepareInput(source: Bitmap): PreparedInput {
+    private fun prepareInput(source: Bitmap, maxShortSide: Int = INPUT_MAX_SHORT_SIDE): PreparedInput {
         val originalWidth = source.width
         val originalHeight = source.height
         if (originalWidth < DIMENSION_MULTIPLE || originalHeight < DIMENSION_MULTIPLE) {
@@ -236,8 +294,8 @@ internal object PosterObjectSegmenter {
         }
 
         val shortSide = min(originalWidth, originalHeight)
-        val scale = if (shortSide > INPUT_MAX_SHORT_SIDE) {
-            INPUT_MAX_SHORT_SIDE.toFloat() / shortSide.toFloat()
+        val scale = if (shortSide > maxShortSide) {
+            maxShortSide.toFloat() / shortSide.toFloat
         } else {
             1f
         }
@@ -253,8 +311,12 @@ internal object PosterObjectSegmenter {
         return PreparedInput(resized, inputWidth, inputHeight)
     }
 
-    private fun runModel(model: File, source: Bitmap): Bitmap {
-        val prepared = prepareInput(source)
+    private fun runModel(
+        model: File,
+        source: Bitmap,
+        maxShortSide: Int = INPUT_MAX_SHORT_SIDE
+    ): Bitmap {
+        val prepared = prepareInput(source, maxShortSide)
         val pixelCount = prepared.width * prepared.height
         val pixels = try {
             IntArray(pixelCount).also {
