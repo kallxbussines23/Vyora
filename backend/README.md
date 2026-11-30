@@ -9,7 +9,7 @@ cd backend
 mvn spring-boot:run
 ```
 
-Health check: `GET /actuator/health` is not enabled yet; use `GET /api/v1/streams/{11-character-video-id}` as an extraction smoke test.
+Health check: `GET /health` returns the service status. Use `GET /api/v1/streams/{11-character-video-id}` as an extraction smoke test.
 
 ## Deploy
 
