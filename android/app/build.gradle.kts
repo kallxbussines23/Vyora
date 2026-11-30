@@ -107,6 +107,7 @@ dependencies {
   // implementation(libs.androidx.room.ktx)
   // implementation(libs.androidx.room.runtime)
   implementation(libs.coil.compose)
+  implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
   implementation(libs.androidx.palette)
   implementation(libs.converter.moshi)
   // implementation(libs.firebase.ai)
