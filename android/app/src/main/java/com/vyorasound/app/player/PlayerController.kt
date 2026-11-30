@@ -517,6 +517,26 @@ class PlayerController(
         }
     }
 
+    fun downloadSongs(songs: List<Song>) {
+        val uniqueSongs = songs.distinctBy { it.id }
+        scope.launch {
+            uniqueSongs.forEach { song ->
+                if (offlineSongs.value.any { it.song.id == song.id }) return@forEach
+                if (_downloadProgress.value.any { it.song.id == song.id }) {
+                    while (_downloadProgress.value.any { it.song.id == song.id && it.totalBytes != -2L }) {
+                        delay(300L)
+                    }
+                    return@forEach
+                }
+                downloadSong(song)
+                while (_downloadProgress.value.any { it.song.id == song.id && it.totalBytes != -2L }) {
+                    delay(300L)
+                }
+            }
+            Toast.makeText(context, "Unduhan album/playlist selesai diproses", Toast.LENGTH_LONG).show()
+        }
+    }
+
     fun deleteOfflineSong(songId: String) {
         offlineMusicStore.delete(songId)
     }
