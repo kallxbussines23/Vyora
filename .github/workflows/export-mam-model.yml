@@ -1,0 +1,54 @@
+name: Export Matting-Anything model pack
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-mam:
+    name: Export MAM ViT-B to Android ONNX
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout Vyora
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: Install CPU export toolchain
+        shell: bash
+        run: |
+          set -euxo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install torch==2.2.2 torchvision==0.17.2 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install \
+            numpy==1.26.4 Pillow PyYAML requests scipy easydict toml tensorboardX \
+            scikit-image opencv-python-headless pycocotools matplotlib addict \
+            termcolor supervision yapf onnx==1.16.1 onnxruntime==1.18.1
+
+      - name: Checkout official Matting-Anything source
+        run: git clone --depth 1 --recurse-submodules https://github.com/SHI-Labs/Matting-Anything.git .mam-source
+
+      - name: Export GroundingDINO + SAM ViT-B + MAM M2M
+        shell: bash
+        run: |
+          set -euxo pipefail
+          python scripts/mam/export_mam_onnx.py \
+            --mam-root "$GITHUB_WORKSPACE/.mam-source" \
+            --output "$GITHUB_WORKSPACE/mam-pack" \
+            --work "$RUNNER_TEMP/mam-cache"
+
+      - name: Upload verified ONNX model pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: vyora-mam-onnx-v1
+          path: vyora-mam-onnx-v1.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
