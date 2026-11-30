@@ -39,7 +39,7 @@ fun NowPlayingLyricsPreview(song: Song, positionMs: Long, onClick: () -> Unit) {
     LaunchedEffect(song.id) {
         lines = emptyList()
         val result = runCatching { LyricsRepository.getLyrics(songContext, song) }.getOrNull()
-        val pattern = Regex("""\\[(\\d{2}):(\\d{2})(?:[.:](\\d{1,3}))?\\](.*)""")
+        val pattern = Regex("""\[(\d{2}):(\d{2})(?:[.:](\d{1,3}))?\](.*)""")
         lines = result?.syncedLyrics.orEmpty().lineSequence().mapNotNull { raw ->
             val match = pattern.matchEntire(raw.trim()) ?: return@mapNotNull null
             val minutes = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
