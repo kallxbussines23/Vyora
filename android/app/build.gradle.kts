@@ -108,7 +108,6 @@ dependencies {
   // implementation(libs.androidx.room.runtime)
   implementation(libs.coil.compose)
   implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
-  implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
   implementation(libs.androidx.palette)
   implementation(libs.converter.moshi)
   // implementation(libs.firebase.ai)

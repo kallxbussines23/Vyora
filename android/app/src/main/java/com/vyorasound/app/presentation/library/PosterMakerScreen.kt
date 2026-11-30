@@ -8,11 +8,6 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.net.Uri
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.segmentation.Segmentation
-import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -201,7 +196,7 @@ fun PosterMakerScreen(
     var brushMode by remember { mutableStateOf(false) }
     var brushAddMode by remember { mutableStateOf(true) }
     var brushSize by remember { mutableFloatStateOf(72f) }
-    var usedFallbackSegmentation by remember { mutableStateOf(false) }
+    var segmentationMessage by remember { mutableStateOf<String?>(null) }
     val posterCovers = remember { mutableStateMapOf<String, Bitmap?>() }
     var isLoadingCovers by remember { mutableStateOf(false) }
     var isSegmenting by remember { mutableStateOf(false) }
@@ -234,20 +229,22 @@ fun PosterMakerScreen(
             }
             foregroundRevision++
             brushMode = false
-            usedFallbackSegmentation = false
+            segmentationMessage = null
             photoError = if (decoded == null) "Foto tidak bisa dibaca. Coba pilih JPG atau PNG lain." else null
             isLoadingPhoto = false
             if (decoded != null) {
                 isSegmenting = true
                 try {
-                    val objectCutout = PosterObjectSegmenter.extractForeground(context, decoded)
-                    val fallbackCutout = if (objectCutout == null) {
-                        usedFallbackSegmentation = true
-                        withContext(Dispatchers.Default) { extractPersonForeground(context, decoded) }
-                    } else null
-                    foreground = objectCutout ?: fallbackCutout ?: Bitmap.createBitmap(
-                        decoded.width, decoded.height, Bitmap.Config.ARGB_8888
-                    )
+                    val portraitCutout = PosterObjectSegmenter.extractForeground(context, decoded)
+                    if (portraitCutout != null) {
+                        foreground = portraitCutout
+                        segmentationMessage = "MODNet berhasil membuat alpha matte manusia."
+                    } else {
+                        foreground = Bitmap.createBitmap(
+                            decoded.width, decoded.height, Bitmap.Config.ARGB_8888
+                        )
+                        segmentationMessage = "MODNet gagal memproses subjek pada foto ini. Coba foto manusia yang terlihat jelas atau koreksi dengan kuas."
+                    }
                 } finally {
                     isSegmenting = false
                     foregroundRevision++
@@ -396,7 +393,7 @@ fun PosterMakerScreen(
                                 modifier = Modifier.fillMaxSize()
                             )
                             Text(
-                                if (isSegmenting) "Menyiapkan pemotongan objek…" else if (brushMode) "Kuas aktif" else if (foreground != null && usedFallbackSegmentation) "Mode cadangan manusia aktif · model objek belum tersedia" else if (foreground != null) "Objek terpisah · layer kartu bisa diatur" else "Objek belum terdeteksi — semua kartu di atas foto",
+                                if (isSegmenting) "Menyiapkan pemotongan manusia dengan MODNet…" else if (brushMode) "Kuas aktif" else segmentationMessage ?: "MODNet portrait matting siap",
                                 color = androidx.compose.ui.graphics.Color.White,
                                 fontSize = 10.sp,
                                 modifier = Modifier.align(Alignment.BottomCenter)
@@ -553,14 +550,23 @@ fun PosterMakerScreen(
                                 scope.launch {
                                     isSegmenting = true
                                     val currentPhoto = photo
-                                    if (currentPhoto != null) {
-                                        val reset = PosterObjectSegmenter.extractForeground(context, currentPhoto)
-                                            ?: withContext(Dispatchers.Default) { extractPersonForeground(context, currentPhoto) }
-                                        foreground = reset
+                                    try {
+                                        if (currentPhoto != null) {
+                                            val reset = PosterObjectSegmenter.extractForeground(context, currentPhoto)
+                                            foreground = reset ?: Bitmap.createBitmap(
+                                                currentPhoto.width, currentPhoto.height, Bitmap.Config.ARGB_8888
+                                            )
+                                            segmentationMessage = if (reset != null) {
+                                                "Potongan MODNet diperbarui."
+                                            } else {
+                                                "MODNet gagal memproses foto. Gunakan kuas untuk koreksi manual."
+                                            }
+                                        }
+                                    } finally {
+                                        brushMode = false
+                                        isSegmenting = false
                                         foregroundRevision++
                                     }
-                                    brushMode = false
-                                    isSegmenting = false
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = NexaColors.SurfaceHigh)
@@ -713,115 +719,3 @@ private fun downloadPosterCover(url: String): Bitmap? {
         connection.getInputStream().use { BitmapFactory.decodeStream(it) }
     } catch (_: Exception) { null }
 }
-
-
-private suspend fun extractPersonForeground(context: android.content.Context, bitmap: Bitmap): Bitmap? =
-    suspendCancellableCoroutine { continuation ->
-        val options = SelfieSegmenterOptions.Builder()
-            .setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE)
-            .enableRawSizeMask()
-            .build()
-        val segmenter = Segmentation.getClient(options)
-        val task = segmenter.process(InputImage.fromBitmap(bitmap, 0))
-        task.addOnSuccessListener { mask ->
-            try {
-                val confidence = mask.buffer.asFloatBuffer()
-                val maskWidth = mask.width
-                val maskHeight = mask.height
-                val sourcePixels = IntArray(bitmap.width * bitmap.height)
-                bitmap.getPixels(sourcePixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-                val output = IntArray(sourcePixels.size)
-
-                // Bilinear mask sampling avoids blocky nearest-neighbour edges.
-                // Smoothstep feathers the alpha transition around hair and clothing.
-                fun sampleMask(x: Float, y: Float): Float {
-                    val px = x.coerceIn(0f, (maskWidth - 1).toFloat())
-                    val py = y.coerceIn(0f, (maskHeight - 1).toFloat())
-                    val x0 = px.toInt()
-                    val y0 = py.toInt()
-                    val x1 = (x0 + 1).coerceAtMost(maskWidth - 1)
-                    val y1 = (y0 + 1).coerceAtMost(maskHeight - 1)
-                    val fx = px - x0
-                    val fy = py - y0
-                    val a = confidence.get(y0 * maskWidth + x0)
-                    val b = confidence.get(y0 * maskWidth + x1)
-                    val c = confidence.get(y1 * maskWidth + x0)
-                    val d = confidence.get(y1 * maskWidth + x1)
-                    val top = a + (b - a) * fx
-                    val bottom = c + (d - c) * fx
-                    return (top + (bottom - top) * fy).coerceIn(0f, 1f)
-                }
-
-                for (y in 0 until bitmap.height) {
-                    val my = (y.toFloat() * maskHeight / bitmap.height) - 0.5f
-                    for (x in 0 until bitmap.width) {
-                        val mx = (x.toFloat() * maskWidth / bitmap.width) - 0.5f
-                        val index = y * bitmap.width + x
-                        val score = sampleMask(mx, my)
-                        // Confidence bands remove weak background leakage while keeping a soft hair/clothing edge.
-                        val t = ((score - 0.20f) / 0.62f).coerceIn(0f, 1f)
-                        var alpha = (t * t * (3f - 2f * t) * 255f).toInt()
-                        if (score < 0.16f) alpha = 0
-                        if (score > 0.88f) alpha = 255
-
-                        var color = sourcePixels[index] and 0x00FFFFFF
-                        // Decontaminate edge pixels using the nearest confident foreground colour.
-                        // This reduces the bright/dark fringe left by the original background.
-                        if (alpha in 18..242) {
-                            var bestDistance = Int.MAX_VALUE
-                            var bestColor = color
-                            for (dy in -2..2) {
-                                val ny = y + dy
-                                if (ny !in 0 until bitmap.height) continue
-                                for (dx in -2..2) {
-                                    if (dx == 0 && dy == 0) continue
-                                    val nx = x + dx
-                                    if (nx !in 0 until bitmap.width) continue
-                                    val neighbourIndex = ny * bitmap.width + nx
-                                    val neighbourScore = sampleMask(
-                                        (nx.toFloat() * maskWidth / bitmap.width) - 0.5f,
-                                        (ny.toFloat() * maskHeight / bitmap.height) - 0.5f
-                                    )
-                                    if (neighbourScore >= 0.84f) {
-                                        val distance = dx * dx + dy * dy
-                                        if (distance < bestDistance) {
-                                            bestDistance = distance
-                                            bestColor = sourcePixels[neighbourIndex] and 0x00FFFFFF
-                                        }
-                                    }
-                                }
-                            }
-                            if (bestDistance != Int.MAX_VALUE) {
-                                val blend = ((1f - alpha / 255f) * 0.58f).coerceIn(0f, 0.58f)
-                                val sr = (color shr 16) and 255
-                                val sg = (color shr 8) and 255
-                                val sb = color and 255
-                                val fr = (bestColor shr 16) and 255
-                                val fg = (bestColor shr 8) and 255
-                                val fb = bestColor and 255
-                                val rr = (sr + (fr - sr) * blend).toInt().coerceIn(0, 255)
-                                val rg = (sg + (fg - sg) * blend).toInt().coerceIn(0, 255)
-                                val rb = (sb + (fb - sb) * blend).toInt().coerceIn(0, 255)
-                                color = (rr shl 16) or (rg shl 8) or rb
-                            }
-                        }
-                        output[index] = (color and 0x00FFFFFF) or (alpha shl 24)
-                    }
-                }
-                val cutout = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
-                cutout.setPixels(output, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-                if (continuation.isActive) continuation.resume(cutout)
-            } catch (_: Exception) {
-                if (continuation.isActive) continuation.resume(null)
-            } finally {
-                segmenter.close()
-            }
-        }.addOnFailureListener {
-            segmenter.close()
-            if (continuation.isActive) continuation.resume(null)
-        }.addOnCanceledListener {
-            segmenter.close()
-            if (continuation.isActive) continuation.resume(null)
-        }
-        continuation.invokeOnCancellation { segmenter.close() }
-    }
