@@ -484,11 +484,11 @@ fun NexaAppShell(container: AppContainer) {
 
 @Composable
 private fun VyoraIntroOverlay(revealName: Boolean) {
-    val sweep = remember { androidx.compose.animation.core.Animatable(0f) }
+    val waveProgress = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) {
-        sweep.animateTo(
+        waveProgress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(1380, easing = FastOutSlowInEasing)
+            animationSpec = tween(1500, easing = FastOutSlowInEasing)
         )
     }
 
@@ -508,59 +508,125 @@ private fun VyoraIntroOverlay(revealName: Boolean) {
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier.size(164.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                // Keep the actual launcher icon visible and perfectly still from frame one.
-                Image(
-                    painter = painterResource(id = com.vyorasound.app.R.drawable.img_vyora_icon),
-                    contentDescription = "Ikon aplikasi Vyora",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit
+            Canvas(modifier = Modifier.size(220.dp)) {
+                val scale = size.width / 300f
+                val ox = (size.width - 300f * scale) / 2f
+                val oy = (size.height - 300f * scale) / 2f
+                fun point(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(
+                    ox + x * scale, oy + y * scale
+                )
+                fun logoPath(build: androidx.compose.ui.graphics.Path.() -> Unit) =
+                    androidx.compose.ui.graphics.Path().apply(build)
+
+                // Static V: its silhouette is present from the first frame.
+                val vShape = logoPath {
+                    moveTo(point(72f, 82f).x, point(72f, 82f).y)
+                    cubicTo(
+                        point(100f, 82f).x, point(100f, 82f).y,
+                        point(112f, 93f).x, point(112f, 93f).y,
+                        point(126f, 125f).x, point(126f, 125f).y
+                    )
+                    lineTo(point(150f, 230f).x, point(150f, 230f).y)
+                    lineTo(point(174f, 125f).x, point(174f, 125f).y)
+                    cubicTo(
+                        point(188f, 93f).x, point(188f, 93f).y,
+                        point(200f, 82f).x, point(200f, 82f).y,
+                        point(228f, 82f).x, point(228f, 82f).y
+                    )
+                }
+                val vBrush = androidx.compose.ui.graphics.Brush.linearGradient(
+                    colors = listOf(Color(0xFFE8CFFF), Color(0xFF9D62F5), Color(0xFFDAB8FF)),
+                    start = point(70f, 80f),
+                    end = point(230f, 230f)
+                )
+                drawPath(
+                    vShape,
+                    color = Color(0xFFAD70FF).copy(alpha = 0.20f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = 25f * scale,
+                        cap = StrokeCap.Round,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round
+                    )
+                )
+                drawPath(
+                    vShape,
+                    brush = vBrush,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = 13f * scale,
+                        cap = StrokeCap.Round,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round
+                    )
+                )
+                drawPath(
+                    vShape,
+                    color = Color(0xFFF0DFFF),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = 2.2f * scale,
+                        cap = StrokeCap.Round,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round
+                    )
                 )
 
-                // Animate a light trace over the waveform already drawn inside the V.
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val progress = sweep.value
-                    if (progress < 1f) {
-                        val w = size.width
-                        val h = size.height
-                        val wavePath = androidx.compose.ui.graphics.Path().apply {
-                            moveTo(w * 0.225f, h * 0.50f)
-                            cubicTo(w * 0.315f, h * 0.50f, w * 0.345f, h * 0.49f, w * 0.385f, h * 0.405f)
-                            cubicTo(w * 0.425f, h * 0.315f, w * 0.455f, h * 0.47f, w * 0.495f, h * 0.585f)
-                            cubicTo(w * 0.535f, h * 0.70f, w * 0.565f, h * 0.59f, w * 0.605f, h * 0.515f)
-                            cubicTo(w * 0.655f, h * 0.435f, w * 0.695f, h * 0.50f, w * 0.775f, h * 0.50f)
-                        }
-                        val alpha = (1f - progress).coerceIn(0f, 1f)
-                        val dashPhase = -progress * w * 2.8f
-                        drawPath(
-                            path = wavePath,
-                            color = Color(0xFFBFA0FF).copy(alpha = alpha * 0.55f),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                width = 8.dp.toPx(),
-                                cap = StrokeCap.Round,
-                                pathEffect = PathEffect.dashPathEffect(
-                                    floatArrayOf(w * 0.22f, w * 2.2f),
-                                    dashPhase
-                                )
-                            )
-                        )
-                        drawPath(
-                            path = wavePath,
-                            color = Color.White.copy(alpha = alpha * 0.95f),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                width = 2.2.dp.toPx(),
-                                cap = StrokeCap.Round,
-                                pathEffect = PathEffect.dashPathEffect(
-                                    floatArrayOf(w * 0.12f, w * 2.3f),
-                                    dashPhase
-                                )
-                            )
-                        )
-                    }
+                // The original logo's ribbon waveform is its own moving layer.
+                // It begins outside the V and slides through the center gap to its
+                // final interlocked position; no square icon background is drawn.
+                val wave = logoPath {
+                    moveTo(point(70f, 151f).x, point(70f, 151f).y)
+                    cubicTo(
+                        point(98f, 151f).x, point(98f, 151f).y,
+                        point(105f, 139f).x, point(105f, 139f).y,
+                        point(116f, 116f).x, point(116f, 116f).y
+                    )
+                    cubicTo(
+                        point(130f, 88f).x, point(130f, 88f).y,
+                        point(140f, 122f).x, point(140f, 122f).y,
+                        point(151f, 158f).x, point(151f, 158f).y
+                    )
+                    cubicTo(
+                        point(163f, 193f).x, point(163f, 193f).y,
+                        point(176f, 171f).x, point(176f, 171f).y,
+                        point(190f, 153f).x, point(190f, 153f).y
+                    )
+                    cubicTo(
+                        point(202f, 139f).x, point(202f, 139f).y,
+                        point(214f, 151f).x, point(214f, 151f).y,
+                        point(230f, 151f).x, point(230f, 151f).y
+                    )
                 }
+                val travel = (1f - waveProgress.value) * 88f * scale
+                drawContext.transform.translate(left = -travel, top = 0f)
+                drawPath(
+                    wave,
+                    color = Color(0xFFB77BFF).copy(alpha = 0.28f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = 27f * scale,
+                        cap = StrokeCap.Round,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round
+                    )
+                )
+                drawPath(
+                    wave,
+                    brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                        colors = listOf(Color(0xFFDCC0FF), Color(0xFF9B5AF3), Color(0xFFE8CEFF)),
+                        start = point(70f, 110f),
+                        end = point(230f, 190f)
+                    ),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = 17f * scale,
+                        cap = StrokeCap.Round,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round
+                    )
+                )
+                drawPath(
+                    wave,
+                    color = Color(0xFFF2E5FF),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = 2f * scale,
+                        cap = StrokeCap.Round,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round
+                    )
+                )
+                drawContext.transform.translate(left = travel, top = 0f)
             }
 
             Spacer(Modifier.size(18.dp))
