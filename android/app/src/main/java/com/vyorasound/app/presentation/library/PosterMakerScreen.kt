@@ -393,7 +393,7 @@ fun PosterMakerScreen(
                                 modifier = Modifier.fillMaxSize()
                             )
                             Text(
-                                if (isSegmenting) "Menyiapkan pemotongan manusia dengan MODNet…" else if (brushMode) "Kuas aktif" else segmentationMessage ?: "MODNet portrait matting siap",
+                                if (isSegmenting) "Menyiapkan pemotongan manusia dengan BiRefNet…" else if (brushMode) "Kuas aktif" else segmentationMessage ?: "BiRefNet Lite-Matting siap",
                                 color = androidx.compose.ui.graphics.Color.White,
                                 fontSize = 10.sp,
                                 modifier = Modifier.align(Alignment.BottomCenter)
@@ -557,9 +557,9 @@ fun PosterMakerScreen(
                                                 currentPhoto.width, currentPhoto.height, Bitmap.Config.ARGB_8888
                                             )
                                             segmentationMessage = if (reset != null) {
-                                                "Potongan MODNet diperbarui."
+                                                "Potongan BiRefNet diperbarui."
                                             } else {
-                                                "MODNet gagal memproses foto. Gunakan kuas untuk koreksi manual."
+                                                "BiRefNet gagal memproses foto. Perangkat mungkin tidak mendukung jalur NNAPI FP16; kuas manual tetap tersedia."
                                             }
                                         }
                                     } finally {
