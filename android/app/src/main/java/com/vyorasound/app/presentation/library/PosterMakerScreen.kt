@@ -364,7 +364,57 @@ fun PosterMakerScreen(
                 }
             }
 
-${controls}            if (photo != null) {
+            if (photo != null) {
+                item {
+                    Text("Ukuran cover", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Text("Atur besar atau kecil semua kartu musik.", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Slider(value = coverScale, onValueChange = { coverScale = it }, valueRange = 0.72f..1.08f)
+                    Text("${(coverScale * 100).toInt()}%", color = NexaColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
+                }
+                item {
+                    Text("Rasio poster", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        listOf("9:16" to (9f / 16f), "4:5" to (4f / 5f), "1:1" to 1f).forEach { (label, ratio) ->
+                            Button(
+                                onClick = { posterRatio = ratio },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (kotlin.math.abs(posterRatio - ratio) < 0.01f) NexaColors.Primary else NexaColors.SurfaceHigh
+                                ),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(label, maxLines = 1)
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            onClick = {
+                                val source = photo
+                                posterRatio = if (source != null) {
+                                    (source.width.toFloat() / source.height.coerceAtLeast(1)).coerceIn(0.5625f, 1f)
+                                } else 9f / 14f
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = NexaColors.SurfaceHigh),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Auto") }
+                        Text(String.format(java.util.Locale.US, "%.2f", posterRatio), color = NexaColors.TextSecondary)
+                    }
+                    Text("Custom", color = NexaColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
+                    Slider(value = posterRatio, onValueChange = { posterRatio = it }, valueRange = 0.5625f..1f)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { fitPhoto = false },
+                            colors = ButtonDefaults.buttonColors(containerColor = if (!fitPhoto) NexaColors.Primary else NexaColors.SurfaceHigh),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Crop") }
+                        Button(
+                            onClick = { fitPhoto = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = if (fitPhoto) NexaColors.Primary else NexaColors.SurfaceHigh),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Fit") }
+                    }
+                }
+            }
                 item {
                     Text("Posisi foto", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                     Text("Atur titik fokus horizontal dan vertikal.", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
