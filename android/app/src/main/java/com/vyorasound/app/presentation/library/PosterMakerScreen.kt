@@ -248,7 +248,7 @@ fun PosterMakerScreen(
                                     translationY = panY * size.height * 0.18f
                                 }
                             )
-                            PosterPreviewOverlay(selectedSongs.filter { it.id !in frontSongIds }.toList(), coverScale)
+                            PosterPreviewOverlay(selectedSongs.toList(), coverScale, frontSongIds.toSet(), drawFront = false)
                             foreground?.let { cutout ->
                                 Image(
                                     bitmap = cutout.asImageBitmap(),
@@ -260,7 +260,7 @@ fun PosterMakerScreen(
                                     }
                                 )
                             }
-                            PosterPreviewOverlay(selectedSongs.filter { it.id in frontSongIds }.toList(), coverScale, drawBrand = false)
+                            PosterPreviewOverlay(selectedSongs.toList(), coverScale, frontSongIds.toSet(), drawFront = true, drawBrand = false)
                             Text(
                                 if (isSegmenting) "Memisahkan objek dari background…" else if (foreground != null) "Layer kartu bisa diatur per lagu" else "Objek belum terdeteksi — semua kartu di atas foto",
                                 color = androidx.compose.ui.graphics.Color.White,
@@ -480,7 +480,7 @@ fun PosterMakerScreen(
 }
 
 @Composable
-private fun PosterPreviewOverlay(songs: List<Song>, coverScale: Float, drawBrand: Boolean = true) {
+private fun PosterPreviewOverlay(songs: List<Song>, coverScale: Float, frontSongIds: Set<String>, drawFront: Boolean, drawBrand: Boolean = true) {
     Box(
         Modifier.fillMaxSize().then(
             if (drawBrand) Modifier.background(
@@ -502,6 +502,7 @@ private fun PosterPreviewOverlay(songs: List<Song>, coverScale: Float, drawBrand
             Modifier.align(Alignment.BottomEnd).padding(end = 7.dp, bottom = 12.dp)
         )
         songs.take(4).forEachIndexed { index, song ->
+            if ((song.id in frontSongIds) != drawFront) return@forEachIndexed
             Column(
                 modifier = placements[index].fillMaxWidth(0.455f)
                     .graphicsLayer {
@@ -778,9 +779,54 @@ private suspend fun extractPersonForeground(context: android.content.Context, bi
                         val mx = (x.toFloat() * maskWidth / bitmap.width) - 0.5f
                         val index = y * bitmap.width + x
                         val score = sampleMask(mx, my)
-                        val t = ((score - 0.08f) / 0.80f).coerceIn(0f, 1f)
-                        val alpha = (t * t * (3f - 2f * t) * 255f).toInt()
-                        output[index] = (sourcePixels[index] and 0x00FFFFFF) or (alpha shl 24)
+                        // Confidence bands remove weak background leakage while keeping a soft hair/clothing edge.
+                        val t = ((score - 0.20f) / 0.62f).coerceIn(0f, 1f)
+                        var alpha = (t * t * (3f - 2f * t) * 255f).toInt()
+                        if (score < 0.16f) alpha = 0
+                        if (score > 0.88f) alpha = 255
+
+                        var color = sourcePixels[index] and 0x00FFFFFF
+                        // Decontaminate edge pixels using the nearest confident foreground colour.
+                        // This reduces the bright/dark fringe left by the original background.
+                        if (alpha in 18..242) {
+                            var bestDistance = Int.MAX_VALUE
+                            var bestColor = color
+                            for (dy in -2..2) {
+                                val ny = y + dy
+                                if (ny !in 0 until bitmap.height) continue
+                                for (dx in -2..2) {
+                                    if (dx == 0 && dy == 0) continue
+                                    val nx = x + dx
+                                    if (nx !in 0 until bitmap.width) continue
+                                    val neighbourIndex = ny * bitmap.width + nx
+                                    val neighbourScore = sampleMask(
+                                        (nx.toFloat() * maskWidth / bitmap.width) - 0.5f,
+                                        (ny.toFloat() * maskHeight / bitmap.height) - 0.5f
+                                    )
+                                    if (neighbourScore >= 0.84f) {
+                                        val distance = dx * dx + dy * dy
+                                        if (distance < bestDistance) {
+                                            bestDistance = distance
+                                            bestColor = sourcePixels[neighbourIndex] and 0x00FFFFFF
+                                        }
+                                    }
+                                }
+                            }
+                            if (bestDistance != Int.MAX_VALUE) {
+                                val blend = ((1f - alpha / 255f) * 0.58f).coerceIn(0f, 0.58f)
+                                val sr = (color shr 16) and 255
+                                val sg = (color shr 8) and 255
+                                val sb = color and 255
+                                val fr = (bestColor shr 16) and 255
+                                val fg = (bestColor shr 8) and 255
+                                val fb = bestColor and 255
+                                val rr = (sr + (fr - sr) * blend).toInt().coerceIn(0, 255)
+                                val rg = (sg + (fg - sg) * blend).toInt().coerceIn(0, 255)
+                                val rb = (sb + (fb - sb) * blend).toInt().coerceIn(0, 255)
+                                color = (rr shl 16) or (rg shl 8) or rb
+                            }
+                        }
+                        output[index] = (color and 0x00FFFFFF) or (alpha shl 24)
                     }
                 }
                 val cutout = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
