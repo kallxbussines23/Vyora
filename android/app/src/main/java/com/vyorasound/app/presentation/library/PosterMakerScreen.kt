@@ -183,6 +183,19 @@ private fun decodePosterPhoto(context: android.content.Context, uri: Uri): Bitma
     }
 }
 
+
+private fun formatPosterTransferBytes(bytes: Long): String =
+    String.format(java.util.Locale.US, "%.1f MB", bytes.coerceAtLeast(0L) / 1_000_000.0)
+
+private fun formatPosterTransferSpeed(bytesPerSecond: Long): String {
+    val value = String.format(
+        java.util.Locale.US,
+        "%.2f",
+        bytesPerSecond.coerceAtLeast(0L) / 1_000_000.0
+    )
+    return value + " MB/s"
+}
+
 @Composable
 fun PosterMakerScreen(
     playlists: List<Playlist>,
@@ -200,6 +213,7 @@ fun PosterMakerScreen(
     val posterCovers = remember { mutableStateMapOf<String, Bitmap?>() }
     var isLoadingCovers by remember { mutableStateOf(false) }
     var isSegmenting by remember { mutableStateOf(false) }
+    var modelDownloadProgress by remember { mutableStateOf<PosterModelDownloadProgress?>(null) }
     var selectedPlaylist by remember { mutableStateOf<Playlist?>(null) }
     val selectedSongs = remember { mutableStateListOf<Song>() }
     val frontSongIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
@@ -235,18 +249,24 @@ fun PosterMakerScreen(
             if (decoded != null) {
                 isSegmenting = true
                 try {
-                    val portraitCutout = PosterObjectSegmenter.extractForeground(context, decoded)
+                    modelDownloadProgress = null
+                    val portraitCutout = PosterObjectSegmenter.extractForeground(context, decoded) { progress ->
+                        scope.launch(Dispatchers.Main.immediate) {
+                            modelDownloadProgress = progress
+                        }
+                    }
                     if (portraitCutout != null) {
                         foreground = portraitCutout
-                        segmentationMessage = "BiRefNet Lite-Matting berhasil membuat alpha matte manusia."
+                        segmentationMessage = "PP-MattingV1 berhasil membuat alpha matte manusia."
                     } else {
                         foreground = Bitmap.createBitmap(
                             decoded.width, decoded.height, Bitmap.Config.ARGB_8888
                         )
-                        segmentationMessage = "BiRefNet Lite-Matting gagal memproses foto ini. Coba foto manusia yang terlihat jelas atau koreksi dengan kuas."
+                        segmentationMessage = "PP-MattingV1 gagal memproses foto ini. Coba foto manusia yang terlihat jelas atau koreksi dengan kuas."
                     }
                 } finally {
                     isSegmenting = false
+                    modelDownloadProgress = null
                     foregroundRevision++
                 }
             }
@@ -393,7 +413,7 @@ fun PosterMakerScreen(
                                 modifier = Modifier.fillMaxSize()
                             )
                             Text(
-                                if (isSegmenting) "Menyiapkan pemotongan manusia dengan BiRefNet…" else if (brushMode) "Kuas aktif" else segmentationMessage ?: "BiRefNet Lite-Matting siap",
+                                if (isSegmenting) "Menyiapkan pemotongan manusia dengan PP-MattingV1…" else if (brushMode) "Kuas aktif" else segmentationMessage ?: "PP-MattingV1 siap",
                                 color = androidx.compose.ui.graphics.Color.White,
                                 fontSize = 10.sp,
                                 modifier = Modifier.align(Alignment.BottomCenter)
@@ -417,6 +437,56 @@ fun PosterMakerScreen(
                 if (photoError != null) {
                     Text(photoError!!, color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(top = 8.dp))
+                }
+
+                modelDownloadProgress?.let { progress ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(NexaColors.SurfaceHigh)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (progress.isComplete) "Model selesai diunduh" else "Mengunduh model PP-MattingV1",
+                                color = NexaColors.TextPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                progress.percent.toString() + "%",
+                                color = NexaColors.Primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(7.dp)
+                                .clip(CircleShape).background(NexaColors.Surface)
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth(
+                                    (progress.downloadedBytes.toFloat() /
+                                        progress.totalBytes.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+                                ).height(7.dp).background(NexaColors.Primary)
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                formatPosterTransferBytes(progress.downloadedBytes) + " / " +
+                                    formatPosterTransferBytes(progress.totalBytes),
+                                color = NexaColors.TextSecondary,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                if (progress.isComplete) "Menyiapkan…" else
+                                    formatPosterTransferSpeed(progress.bytesPerSecond),
+                                color = NexaColors.TextSecondary,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
                 }
             }
 
@@ -552,19 +622,25 @@ fun PosterMakerScreen(
                                     val currentPhoto = photo
                                     try {
                                         if (currentPhoto != null) {
-                                            val reset = PosterObjectSegmenter.extractForeground(context, currentPhoto)
+                                            modelDownloadProgress = null
+                                            val reset = PosterObjectSegmenter.extractForeground(context, currentPhoto) { progress ->
+                                                scope.launch(Dispatchers.Main.immediate) {
+                                                    modelDownloadProgress = progress
+                                                }
+                                            }
                                             foreground = reset ?: Bitmap.createBitmap(
                                                 currentPhoto.width, currentPhoto.height, Bitmap.Config.ARGB_8888
                                             )
                                             segmentationMessage = if (reset != null) {
-                                                "Potongan BiRefNet diperbarui."
+                                                "Potongan PP-MattingV1 diperbarui."
                                             } else {
-                                                "BiRefNet gagal memproses foto. Perangkat mungkin tidak mendukung jalur NNAPI FP16; kuas manual tetap tersedia."
+                                                "PP-MattingV1 gagal memproses foto. Coba foto lain; kuas manual tetap tersedia."
                                             }
                                         }
                                     } finally {
                                         brushMode = false
                                         isSegmenting = false
+                                        modelDownloadProgress = null
                                         foregroundRevision++
                                     }
                                 }

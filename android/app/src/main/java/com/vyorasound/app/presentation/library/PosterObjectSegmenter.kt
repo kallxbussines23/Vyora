@@ -2,15 +2,11 @@ package com.vyorasound.app.presentation.library
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
-import ai.onnxruntime.providers.NNAPIFlags
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -19,148 +15,204 @@ import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
-import java.util.EnumSet
-import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+internal data class PosterModelDownloadProgress(
+    val downloadedBytes: Long,
+    val totalBytes: Long,
+    val bytesPerSecond: Long,
+    val isComplete: Boolean = false
+) {
+    val percent: Int
+        get() = if (totalBytes > 0L) {
+            ((downloadedBytes * 100L) / totalBytes).toInt().coerceIn(0, 100)
+        } else {
+            0
+        }
+}
+
 /**
- * Portrait alpha matting using ZhengPeng7's BiRefNet_lite-matting checkpoint.
+ * PP-MattingV1 (HRNet-W18) portrait matting.
  *
- * The 768px ONNX export uses FP16 weights with float32 input/output. NNAPI is
- * enabled with FP16 support; ONNX Runtime's CPU provider remains the fallback
- * for operators the device's NNAPI driver cannot claim.
- *
- * Preprocessing keeps the source aspect ratio and pads with ImageNet-mean RGB,
- * which becomes zero after normalization. The padding is removed when sampling
- * the predicted logits back onto the original source dimensions.
+ * Input: RGB NCHW float32, normalized to [-1, 1].
+ * The reference pipeline caps the short side at 512px and floors each side
+ * to a multiple of 32. The output alpha matte is resized to the exact original
+ * photo dimensions so the editor never changes the source aspect ratio.
  */
 internal object PosterObjectSegmenter {
-    private const val TAG = "VyoraBiRefNet"
-    private const val INPUT_SIZE = 768
-    private const val MIN_MODEL_BYTES = 40L * 1024L * 1024L
-    private const val MAX_MODEL_BYTES = 180L * 1024L * 1024L
+    private const val TAG = "VyoraPPMatting"
+    private const val INPUT_MAX_SHORT_SIDE = 512
+    private const val DIMENSION_MULTIPLE = 32
 
-    private const val MODEL_FILE_NAME = "birefnet-lite-matting-768-fp16.onnx"
+    private const val MODEL_FILE_NAME = "ppmatting_v1.onnx"
     private const val MODEL_URL =
-        "https://huggingface.co/FixedSeed/lattice-vision/resolve/main/birefnet-lite-matting-768-fp16.onnx"
+        "https://github.com/yakhyo/ppmatting/releases/download/weights/ppmatting_v1.onnx"
+    private const val MODEL_SIZE_BYTES = 98_335_400L
+    private const val MODEL_SHA256 =
+        "24639937f579f1cc06d3b1206c5305f8bb93db6951de30da475f880d72e0a4f4"
 
-    private val imageNetMean = floatArrayOf(0.485f, 0.456f, 0.406f)
-    private val imageNetStd = floatArrayOf(0.229f, 0.224f, 0.225f)
-
-    suspend fun extractForeground(context: Context, bitmap: Bitmap): Bitmap? = try {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
-            throw IllegalStateException("BiRefNet FP16 membutuhkan Android 8.1 atau lebih baru")
-        }
+    suspend fun extractForeground(
+        context: Context,
+        bitmap: Bitmap,
+        onDownloadProgress: (PosterModelDownloadProgress) -> Unit = {}
+    ): Bitmap? = try {
         val model = withContext(Dispatchers.IO) {
-            ensureModel(context.applicationContext)
+            ensureModel(context.applicationContext, onDownloadProgress)
         }
         withContext(Dispatchers.Default) {
             runModel(model, bitmap)
         }
     } catch (error: OutOfMemoryError) {
-        Log.e(TAG, "Memori tidak cukup untuk menjalankan BiRefNet Lite-Matting", error)
+        Log.e(TAG, "Memori tidak cukup untuk menjalankan PP-MattingV1", error)
         null
     } catch (error: Exception) {
-        Log.e(TAG, "BiRefNet Lite-Matting gagal dijalankan", error)
+        Log.e(TAG, "PP-MattingV1 gagal dijalankan", error)
         null
     }
 
-    private fun ensureModel(context: Context): File {
+    private fun ensureModel(
+        context: Context,
+        onProgress: (PosterModelDownloadProgress) -> Unit
+    ): File {
         val directory = File(context.filesDir, "poster-models")
         if (!directory.exists() && !directory.mkdirs()) {
             throw IllegalStateException("Tidak bisa membuat folder model poster")
         }
 
         val model = File(directory, MODEL_FILE_NAME)
-        val checksumFile = File(directory, "$MODEL_FILE_NAME.sha256")
-        if (isVerifiedCache(model, checksumFile)) return model
+        val marker = File(directory, MODEL_FILE_NAME + ".verified")
+        if (isVerifiedCache(model, marker)) return model
+        model.delete()
+        marker.delete()
 
-        val temporary = File(directory, "$MODEL_FILE_NAME.part")
-        val checksumTemporary = File(directory, "$MODEL_FILE_NAME.sha256.part")
+        val temporary = File(directory, MODEL_FILE_NAME + ".part")
+        val markerTemporary = File(directory, MODEL_FILE_NAME + ".verified.part")
         temporary.delete()
-        checksumTemporary.delete()
+        markerTemporary.delete()
 
         val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
             connectTimeout = 25_000
-            readTimeout = 120_000
+            readTimeout = 180_000
             instanceFollowRedirects = true
             requestMethod = "GET"
-            setRequestProperty("User-Agent", "Vyora-Poster/2.0")
+            setRequestProperty("User-Agent", "Vyora-Poster/3.0")
             setRequestProperty("Accept", "application/octet-stream")
+            setRequestProperty("Accept-Encoding", "identity")
         }
 
+        var completed = false
         try {
             connection.connect()
             if (connection.responseCode !in 200..299) {
-                throw IllegalStateException("Unduhan model gagal (HTTP ${connection.responseCode})")
-            }
-            val expectedLength = connection.contentLengthLong
-            if (expectedLength > MAX_MODEL_BYTES) {
-                throw IllegalStateException("File model melebihi batas 180 MB")
+                throw IllegalStateException(
+                    "Unduhan PP-MattingV1 gagal (HTTP " + connection.responseCode + ")"
+                )
             }
 
-            var total = 0L
+            val responseLength = connection.contentLengthLong
+            if (responseLength > 0L && responseLength != MODEL_SIZE_BYTES) {
+                throw IllegalStateException("Ukuran model PP-MattingV1 tidak sesuai dengan rilis resmi")
+            }
+
+            val progressTotal = if (responseLength > 0L) responseLength else MODEL_SIZE_BYTES
+            safelyReport(onProgress, PosterModelDownloadProgress(0L, progressTotal, 0L))
+
+            var downloaded = 0L
+            var lastReportedBytes = 0L
+            var lastReportedAt = SystemClock.elapsedRealtime()
+            val downloadStartedAt = lastReportedAt
+
             connection.inputStream.use { input ->
                 temporary.outputStream().buffered().use { output ->
-                    val buffer = ByteArray(32 * 1024)
+                    val buffer = ByteArray(64 * 1024)
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break
-                        total += count
-                        if (total > MAX_MODEL_BYTES) {
-                            throw IllegalStateException("File model melebihi batas 180 MB")
+                        downloaded += count
+                        if (downloaded > MODEL_SIZE_BYTES) {
+                            throw IllegalStateException("File model PP-MattingV1 melebihi ukuran rilis resmi")
                         }
                         output.write(buffer, 0, count)
+
+                        val now = SystemClock.elapsedRealtime()
+                        val interval = now - lastReportedAt
+                        if (interval >= 250L) {
+                            val speed = ((downloaded - lastReportedBytes) * 1_000L / interval)
+                                .coerceAtLeast(0L)
+                            safelyReport(
+                                onProgress,
+                                PosterModelDownloadProgress(downloaded, progressTotal, speed)
+                            )
+                            lastReportedBytes = downloaded
+                            lastReportedAt = now
+                        }
                     }
                 }
             }
-            if (total < MIN_MODEL_BYTES) {
-                throw IllegalStateException("File model terlalu kecil atau unduhannya tidak lengkap")
+
+            if (downloaded != MODEL_SIZE_BYTES) {
+                throw IllegalStateException(
+                    "Unduhan model tidak lengkap (" + downloaded + " dari " +
+                        MODEL_SIZE_BYTES + " byte)"
+                )
             }
-            if (expectedLength > 0L && total != expectedLength) {
-                throw IllegalStateException("Ukuran model tidak cocok dengan respons server")
+
+            val elapsed = (SystemClock.elapsedRealtime() - downloadStartedAt).coerceAtLeast(1L)
+            val finalSpeed = downloaded * 1_000L / elapsed
+            safelyReport(
+                onProgress,
+                PosterModelDownloadProgress(downloaded, progressTotal, finalSpeed, isComplete = true)
+            )
+
+            val actualSha256 = sha256(temporary)
+            if (!actualSha256.equals(MODEL_SHA256, ignoreCase = true)) {
+                throw IllegalStateException("Verifikasi SHA-256 PP-MattingV1 gagal")
             }
+
+            if (!temporary.renameTo(model)) {
+                temporary.copyTo(model, overwrite = true)
+                temporary.delete()
+            }
+            markerTemporary.writeText(MODEL_SHA256)
+            if (!markerTemporary.renameTo(marker)) {
+                markerTemporary.copyTo(marker, overwrite = true)
+                markerTemporary.delete()
+            }
+            if (!isVerifiedCache(model, marker)) {
+                model.delete()
+                marker.delete()
+                throw IllegalStateException("Cache PP-MattingV1 gagal diverifikasi")
+            }
+
+            completed = true
+            return model
         } finally {
             connection.disconnect()
+            if (!completed) {
+                temporary.delete()
+                markerTemporary.delete()
+            }
         }
-
-        val downloadedSha256 = sha256(temporary)
-        checksumTemporary.writeText(downloadedSha256)
-        if (model.exists() && !model.delete()) {
-            temporary.delete()
-            checksumTemporary.delete()
-            throw IllegalStateException("Tidak bisa mengganti cache model lama")
-        }
-        if (!temporary.renameTo(model)) {
-            temporary.copyTo(model, overwrite = true)
-            temporary.delete()
-        }
-        if (checksumFile.exists()) checksumFile.delete()
-        if (!checksumTemporary.renameTo(checksumFile)) {
-            checksumTemporary.copyTo(checksumFile, overwrite = true)
-            checksumTemporary.delete()
-        }
-        if (!isVerifiedCache(model, checksumFile)) {
-            model.delete()
-            checksumFile.delete()
-            throw IllegalStateException("Verifikasi integritas cache model gagal")
-        }
-        return model
     }
 
-    private fun isVerifiedCache(model: File, checksumFile: File): Boolean {
-        if (!model.isFile || model.length() !in MIN_MODEL_BYTES..MAX_MODEL_BYTES) return false
-        if (!checksumFile.isFile) return false
-        val expected = runCatching { checksumFile.readText().trim() }.getOrNull() ?: return false
-        if (!expected.matches(Regex("[a-f0-9]{64}"))) return false
-        return runCatching { sha256(model) == expected }.getOrDefault(false)
+    private fun safelyReport(
+        callback: (PosterModelDownloadProgress) -> Unit,
+        progress: PosterModelDownloadProgress
+    ) {
+        runCatching { callback(progress) }
+    }
+
+    private fun isVerifiedCache(model: File, marker: File): Boolean {
+        if (!model.isFile || model.length() != MODEL_SIZE_BYTES) return false
+        val recordedHash = runCatching { marker.readText().trim() }.getOrNull() ?: return false
+        return recordedHash.equals(MODEL_SHA256, ignoreCase = true)
     }
 
     private fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().buffered().use { input ->
-            val buffer = ByteArray(32 * 1024)
+            val buffer = ByteArray(64 * 1024)
             while (true) {
                 val count = input.read(buffer)
                 if (count < 0) break
@@ -170,71 +222,65 @@ internal object PosterObjectSegmenter {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private data class Letterbox(
+    private data class PreparedInput(
         val bitmap: Bitmap,
-        val resizedWidth: Int,
-        val resizedHeight: Int,
-        val offsetX: Int,
-        val offsetY: Int
+        val width: Int,
+        val height: Int
     )
 
-    private fun createLetterboxedInput(source: Bitmap): Letterbox {
-        val scale = min(
-            INPUT_SIZE.toFloat() / source.width.coerceAtLeast(1),
-            INPUT_SIZE.toFloat() / source.height.coerceAtLeast(1)
-        )
-        val resizedWidth = (source.width * scale).roundToInt().coerceIn(1, INPUT_SIZE)
-        val resizedHeight = (source.height * scale).roundToInt().coerceIn(1, INPUT_SIZE)
-        val offsetX = (INPUT_SIZE - resizedWidth) / 2
-        val offsetY = (INPUT_SIZE - resizedHeight) / 2
-
-        val resized = Bitmap.createScaledBitmap(source, resizedWidth, resizedHeight, true)
-        val padded = Bitmap.createBitmap(INPUT_SIZE, INPUT_SIZE, Bitmap.Config.ARGB_8888)
-        try {
-            // ImageNet mean color normalizes to zero, so padding is neutral to the model.
-            val padding = Color.rgb(
-                (imageNetMean[0] * 255f).roundToInt(),
-                (imageNetMean[1] * 255f).roundToInt(),
-                (imageNetMean[2] * 255f).roundToInt()
-            )
-            val canvas = Canvas(padded)
-            canvas.drawColor(padding)
-            canvas.drawBitmap(
-                resized,
-                offsetX.toFloat(),
-                offsetY.toFloat(),
-                Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-            )
-        } finally {
-            if (resized !== source && !resized.isRecycled) resized.recycle()
+    private fun prepareInput(source: Bitmap): PreparedInput {
+        val originalWidth = source.width
+        val originalHeight = source.height
+        if (originalWidth < DIMENSION_MULTIPLE || originalHeight < DIMENSION_MULTIPLE) {
+            throw IllegalArgumentException("Foto minimal berukuran 32 × 32 piksel")
         }
-        return Letterbox(padded, resizedWidth, resizedHeight, offsetX, offsetY)
+
+        val shortSide = min(originalWidth, originalHeight)
+        val scale = if (shortSide > INPUT_MAX_SHORT_SIDE) {
+            INPUT_MAX_SHORT_SIDE.toFloat() / shortSide.toFloat()
+        } else {
+            1f
+        }
+
+        val scaledWidth = (originalWidth * scale).roundToInt().coerceAtLeast(DIMENSION_MULTIPLE)
+        val scaledHeight = (originalHeight * scale).roundToInt().coerceAtLeast(DIMENSION_MULTIPLE)
+        val inputWidth = ((scaledWidth / DIMENSION_MULTIPLE) * DIMENSION_MULTIPLE)
+            .coerceAtLeast(DIMENSION_MULTIPLE)
+        val inputHeight = ((scaledHeight / DIMENSION_MULTIPLE) * DIMENSION_MULTIPLE)
+            .coerceAtLeast(DIMENSION_MULTIPLE)
+
+        val resized = Bitmap.createScaledBitmap(source, inputWidth, inputHeight, true)
+        return PreparedInput(resized, inputWidth, inputHeight)
     }
 
     private fun runModel(model: File, source: Bitmap): Bitmap {
-        val prepared = createLetterboxedInput(source)
+        val prepared = prepareInput(source)
+        val pixelCount = prepared.width * prepared.height
         val pixels = try {
-            IntArray(INPUT_SIZE * INPUT_SIZE).also {
-                prepared.bitmap.getPixels(it, 0, INPUT_SIZE, 0, 0, INPUT_SIZE, INPUT_SIZE)
+            IntArray(pixelCount).also {
+                prepared.bitmap.getPixels(
+                    it, 0, prepared.width, 0, 0, prepared.width, prepared.height
+                )
             }
         } finally {
-            prepared.bitmap.recycle()
+            if (prepared.bitmap !== source && !prepared.bitmap.isRecycled) {
+                prepared.bitmap.recycle()
+            }
         }
 
-        val input = ByteBuffer.allocateDirect(3 * INPUT_SIZE * INPUT_SIZE * 4)
+        val input = ByteBuffer.allocateDirect(3 * pixelCount * 4)
             .order(ByteOrder.nativeOrder())
             .asFloatBuffer()
 
+        // PP-MattingV1 expects RGB channel order and (pixel / 127.5) - 1 normalization.
         for (channel in 0..2) {
-            val mean = imageNetMean[channel]
-            val std = imageNetStd[channel]
             for (pixel in pixels) {
                 val component = when (channel) {
                     0 -> (pixel ushr 16) and 0xFF
                     1 -> (pixel ushr 8) and 0xFF
                     else -> pixel and 0xFF
                 }
-                input.put(((component / 255f) - mean) / std)
+                input.put((component / 127.5f) - 1f)
             }
         }
         input.rewind()
@@ -242,89 +288,89 @@ internal object PosterObjectSegmenter {
         val environment = OrtEnvironment.getEnvironment()
         val options = OrtSession.SessionOptions().apply {
             setIntraOpNumThreads(2)
-            addNnapi(EnumSet.of(NNAPIFlags.USE_FP16))
+            setInterOpNumThreads(1)
         }
         val session = try {
+            // CPU is the compatibility baseline for this dynamic-shape HRNet model.
+            // This avoids failures on devices whose NNAPI driver cannot claim its operators.
             environment.createSession(model.absolutePath, options)
         } finally {
             options.close()
         }
 
-        val logits = try {
-            val tensor = OnnxTensor.createTensor(
+        val matte = try {
+            val inputTensor = OnnxTensor.createTensor(
                 environment,
                 input,
-                longArrayOf(1L, 3L, INPUT_SIZE.toLong(), INPUT_SIZE.toLong())
+                longArrayOf(1L, 3L, prepared.height.toLong(), prepared.width.toLong())
             )
             try {
-                session.run(mapOf("input_image" to tensor)).use { result ->
+                session.run(mapOf(session.inputNames.first() to inputTensor)).use { result ->
                     val outputTensor = result.get(0) as? OnnxTensor
-                        ?: throw IllegalStateException("BiRefNet mengembalikan output yang tidak valid")
+                        ?: throw IllegalStateException("PP-MattingV1 mengembalikan output yang tidak valid")
                     val output = outputTensor.floatBuffer
                     output.rewind()
-                    if (output.remaining() < INPUT_SIZE * INPUT_SIZE) {
-                        throw IllegalStateException("Output alpha matte BiRefNet tidak lengkap")
+                    if (output.remaining() < pixelCount) {
+                        throw IllegalStateException("Output alpha matte PP-MattingV1 tidak lengkap")
                     }
-                    FloatArray(INPUT_SIZE * INPUT_SIZE).also { output.get(it) }
+                    FloatArray(pixelCount).also { output.get(it) }
                 }
             } finally {
-                tensor.close()
+                inputTensor.close()
             }
         } finally {
             session.close()
         }
 
-        val foreground = applyMatte(source, logits, prepared)
-        // Keep the previous model cache until the new model has completed one inference.
+        val foreground = applyMatte(source, matte, prepared.width, prepared.height)
+
+        // Remove the previous model only after PP-MattingV1 completes a successful inference.
         val modelDirectory = model.parentFile
+        File(modelDirectory, "birefnet-lite-matting-768-fp16.onnx").delete()
+        File(modelDirectory, "birefnet-lite-matting-768-fp16.onnx.sha256").delete()
         File(modelDirectory, "modnet-fp16.onnx").delete()
         File(modelDirectory, "u2netp.onnx").delete()
         return foreground
     }
 
-    private fun applyMatte(source: Bitmap, logits: FloatArray, letterbox: Letterbox): Bitmap {
+    private fun applyMatte(
+        source: Bitmap,
+        matte: FloatArray,
+        matteWidth: Int,
+        matteHeight: Int
+    ): Bitmap {
         val width = source.width
         val height = source.height
         val sourcePixels = IntArray(width * height)
         val outputPixels = IntArray(sourcePixels.size)
         source.getPixels(sourcePixels, 0, width, 0, 0, width, height)
 
-        fun sampleLogit(x: Float, y: Float): Float {
-            val px = x.coerceIn(0f, (INPUT_SIZE - 1).toFloat())
-            val py = y.coerceIn(0f, (INPUT_SIZE - 1).toFloat())
+        fun sampleAlpha(x: Float, y: Float): Float {
+            val px = x.coerceIn(0f, (matteWidth - 1).toFloat())
+            val py = y.coerceIn(0f, (matteHeight - 1).toFloat())
             val x0 = px.toInt()
             val y0 = py.toInt()
-            val x1 = (x0 + 1).coerceAtMost(INPUT_SIZE - 1)
-            val y1 = (y0 + 1).coerceAtMost(INPUT_SIZE - 1)
+            val x1 = (x0 + 1).coerceAtMost(matteWidth - 1)
+            val y1 = (y0 + 1).coerceAtMost(matteHeight - 1)
             val fx = px - x0
             val fy = py - y0
-            val a = logits[y0 * INPUT_SIZE + x0]
-            val b = logits[y0 * INPUT_SIZE + x1]
-            val c = logits[y1 * INPUT_SIZE + x0]
-            val d = logits[y1 * INPUT_SIZE + x1]
-            if (!a.isFinite() || !b.isFinite() || !c.isFinite() || !d.isFinite()) return -16f
+            val a = matte[y0 * matteWidth + x0]
+            val b = matte[y0 * matteWidth + x1]
+            val c = matte[y1 * matteWidth + x0]
+            val d = matte[y1 * matteWidth + x1]
             val top = a + (b - a) * fx
             val bottom = c + (d - c) * fx
-            return top + (bottom - top) * fy
+            return (top + (bottom - top) * fy).takeIf { it.isFinite() }
+                ?.coerceIn(0f, 1f) ?: 0f
         }
 
-        // Preserve soft logits, apply sigmoid, and never min/max-stretch the predicted matte.
         for (y in 0 until height) {
-            val modelY = letterbox.offsetY +
-                ((y + 0.5f) * letterbox.resizedHeight / height) - 0.5f
+            val modelY = ((y + 0.5f) * matteHeight / height) - 0.5f
             for (x in 0 until width) {
-                val modelX = letterbox.offsetX +
-                    ((x + 0.5f) * letterbox.resizedWidth / width) - 0.5f
-                val logit = sampleLogit(modelX, modelY)
-                val alpha = if (logit >= 0f) {
-                    1f / (1f + exp(-logit))
-                } else {
-                    val exponential = exp(logit)
-                    exponential / (1f + exponential)
-                }
-                val alphaByte = (alpha * 255f).roundToInt().coerceIn(0, 255)
+                val modelX = ((x + 0.5f) * matteWidth / width) - 0.5f
+                val alpha = (sampleAlpha(modelX, modelY) * 255f).roundToInt().coerceIn(0, 255)
                 val index = y * width + x
-                outputPixels[index] = (sourcePixels[index] and 0x00FFFFFF) or (alphaByte shl 24)
+                outputPixels[index] = (sourcePixels[index] and 0x00FFFFFF) or (alpha shl 24)
             }
         }
 
