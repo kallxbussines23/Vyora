@@ -106,7 +106,7 @@ class DynamicIslandService : Service() {
             setPadding(dp(10), 0, dp(8), 0)
         }
         title = TextView(this).apply {
-            setTextColor(Color.WHITE); textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BLACK)
+            setTextColor(Color.WHITE); textSize = 12f; setTypeface(typeface, android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL))
             maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
         }
         artist = TextView(this).apply {
@@ -123,7 +123,7 @@ class DynamicIslandService : Service() {
 
         lyric = TextView(this).apply {
             setTextColor(Color.WHITE); textSize = 11f
-            setTypeface(typeface, android.graphics.Typeface.BLACK)
+            setTypeface(typeface, android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL))
             maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.CENTER
             visibility = View.GONE
@@ -150,7 +150,7 @@ class DynamicIslandService : Service() {
     private fun controlButton(label: String, action: () -> Unit): TextView =
         TextView(this).apply {
             text = label; textSize = 19f; gravity = Gravity.CENTER
-            setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BLACK)
+            setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL))
             setOnClickListener { action() }
         }
 
