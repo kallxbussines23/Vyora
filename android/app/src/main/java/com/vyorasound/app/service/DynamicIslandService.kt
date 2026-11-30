@@ -39,7 +39,7 @@ class DynamicIslandService : Service() {
     private var accent = Color.rgb(132, 91, 220)
     private var lyricsLines: List<Pair<Long, String>> = emptyList()
     private var currentLyrics = ""
-    private var lyricsVisible = true
+    private var expanded = false
     private lateinit var artwork: ImageView
     private lateinit var title: TextView
     private lateinit var artist: TextView
@@ -96,12 +96,12 @@ class DynamicIslandService : Service() {
             clipToOutline = true
             contentDescription = "Cover lagu"
         }
-        root.addView(artwork, LinearLayout.LayoutParams(dp(104), dp(104)))
+        root.addView(artwork, LinearLayout.LayoutParams(dp(34), dp(34)))
 
         val details = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(15), dp(3), 0, dp(3))
+            setPadding(dp(10), dp(2), 0, dp(2))
         }
 
         val heading = LinearLayout(this).apply {
@@ -131,19 +131,14 @@ class DynamicIslandService : Service() {
         heading.addView(trackInfo, LinearLayout.LayoutParams(0, -2, 1f))
 
         visibilityButton = TextView(this).apply {
-            text = "◉"
+            text = "◎"
             textSize = 21f
             gravity = Gravity.CENTER
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(0xFFE9DFFF.toInt())
-            contentDescription = "Sembunyikan atau tampilkan lirik"
-            setPadding(dp(8), dp(2), dp(2), dp(2))
-            setOnClickListener {
-                lyricsVisible = !lyricsVisible
-                lyric.visibility = if (lyricsVisible && lyricsLines.isNotEmpty()) View.VISIBLE else View.INVISIBLE
-                text = if (lyricsVisible) "◉" else "⊘"
-                contentDescription = if (lyricsVisible) "Sembunyikan lirik" else "Tampilkan lirik"
-            }
+            contentDescription = "Perbesar atau perkecil Dynamic Island"
+            setPadding(dp(6), dp(2), dp(2), dp(2))
+            setOnClickListener { setExpanded(!expanded) }
         }
         heading.addView(visibilityButton, LinearLayout.LayoutParams(dp(36), dp(36)))
         details.addView(heading, LinearLayout.LayoutParams(-1, dp(34)))
@@ -165,7 +160,35 @@ class DynamicIslandService : Service() {
                 topMargin = dp(5)
             }
         )
-        root.addView(details, LinearLayout.LayoutParams(0, dp(104), 1f))
+        root.addView(details, LinearLayout.LayoutParams(0, dp(34), 1f))
+        root.setOnClickListener { setExpanded(!expanded) }
+        setExpanded(false)
+    }
+
+    private fun setExpanded(value: Boolean) {
+        expanded = value
+        val artworkSize = if (expanded) dp(104) else dp(34)
+        (artwork.layoutParams as LinearLayout.LayoutParams).also {
+            it.width = artworkSize
+            it.height = artworkSize
+            artwork.layoutParams = it
+        }
+        root.setPadding(dp(6), if (expanded) dp(6) else dp(5), dp(13), if (expanded) dp(6) else dp(5))
+        (root.getChildAt(1).layoutParams as LinearLayout.LayoutParams).also {
+            it.height = if (expanded) dp(104) else dp(34)
+            it.marginStart = if (expanded) dp(5) else 0
+            root.getChildAt(1).layoutParams = it
+        }
+        lyric.visibility = if (expanded && lyricsLines.isNotEmpty()) View.VISIBLE else View.GONE
+        visibilityButton.text = if (expanded) "◉" else "◎"
+        visibilityButton.contentDescription = if (expanded) "Perkecil Dynamic Island" else "Perbesar Dynamic Island"
+
+        val params = island?.layoutParams as? WindowManager.LayoutParams
+        if (params != null) {
+            params.width = (resources.displayMetrics.widthPixels * (if (expanded) 0.94f else 0.56f)).toInt()
+            params.height = if (expanded) dp(116) else dp(46)
+            runCatching { windowManager?.updateViewLayout(island, params) }
+        }
     }
 
     private fun islandBackground() = GradientDrawable(
@@ -184,8 +207,8 @@ class DynamicIslandService : Service() {
             WindowManager.LayoutParams.TYPE_PHONE
         }
         val params = WindowManager.LayoutParams(
-            (resources.displayMetrics.widthPixels * 0.94f).toInt(),
-            dp(116),
+            (resources.displayMetrics.widthPixels * (if (expanded) 0.94f else 0.56f)).toInt(),
+            if (expanded) dp(116) else dp(46),
             type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -254,7 +277,7 @@ class DynamicIslandService : Service() {
                     .firstOrNull { it.isNotBlank() }.orEmpty()
                 lyricsLines = if (plain.isBlank()) emptyList() else listOf(0L to plain)
             }
-            lyric.visibility = if (lyricsVisible && lyricsLines.isNotEmpty()) View.VISIBLE else View.INVISIBLE
+            lyric.visibility = if (expanded && lyricsLines.isNotEmpty()) View.VISIBLE else View.GONE
             if (lyricsLines.isEmpty()) lyric.text = "Lirik tidak tersedia"
         }
     }
