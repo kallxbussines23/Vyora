@@ -418,17 +418,14 @@ class InnerTubeMusicRepository(
                 null
             }
             if (ableStyleStream != null) {
-                val probe = streamProber.probe(ableStyleStream)
-                if (probe.isPlayable) {
-                    streamCache.put(videoId, ableStyleStream)
-                    PlaybackDiagnostics.i(
-                        "AbleStyleStreamCached | videoId=$videoId | itag=${ableStyleStream.itag} | bitrate=${ableStyleStream.bitrate}"
-                    )
-                    return@withContext Result.success(ableStyleStream)
-                }
-                PlaybackDiagnostics.w(
-                    "AbleStyleStreamRejected | videoId=$videoId | status=${probe.httpStatus} | reason=${probe.errorDetail}"
+                // Match AbleMusicPlayer: trust NewPipe's selected progressive URL.
+                // A tiny preflight Range request is not representative of the actual
+                // chunked download and can be rejected despite a valid extracted stream.
+                streamCache.put(videoId, ableStyleStream)
+                PlaybackDiagnostics.i(
+                    "AbleStyleStreamCached | videoId=$videoId | itag=${ableStyleStream.itag} | bitrate=${ableStyleStream.bitrate}"
                 )
+                return@withContext Result.success(ableStyleStream)
             }
             // Preserve the existing InnerTube player-resolution path as fallback.
             ensureVisitorData()
