@@ -256,5 +256,5 @@ private fun parseTimedLyrics(raw: String): List<TimedLyricLine> {
         val seconds = match.groupValues[2].toLongOrNull() ?: return@mapNotNull null
         val fraction = match.groupValues[3].padEnd(3, '0').take(3).toLongOrNull() ?: 0L
         TimedLyricLine(minutes * 60_000L + seconds * 1_000L + fraction, match.groupValues[4].trim())
-    }.sortedBy { it.timeMs }
+    }.sortedBy { it.timeMs }.toList()
 }
