@@ -14,10 +14,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -38,11 +34,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -121,15 +120,12 @@ fun NexaAppShell(container: AppContainer) {
     var showYouTubeSignIn by remember { mutableStateOf(false) }
     var showYouTubeDisconnectConfirm by remember { mutableStateOf(false) }
     var showVyoraIntro by remember { mutableStateOf(true) }
-    var revealVyoraLogo by remember { mutableStateOf(false) }
     var revealVyoraName by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(1050)
-        revealVyoraLogo = true
-        kotlinx.coroutines.delay(520)
+        kotlinx.coroutines.delay(1380)
         revealVyoraName = true
-        kotlinx.coroutines.delay(1250)
+        kotlinx.coroutines.delay(1450)
         showVyoraIntro = false
     }
 
@@ -383,7 +379,7 @@ fun NexaAppShell(container: AppContainer) {
                 enter = fadeIn(tween(180)),
                 exit = fadeOut(tween(260))
             ) {
-                VyoraIntroOverlay(revealLogo = revealVyoraLogo, revealName = revealVyoraName)
+                VyoraIntroOverlay(revealName = revealVyoraName)
             }
 
             // Full-Screen Now Playing Overlay
@@ -487,30 +483,23 @@ fun NexaAppShell(container: AppContainer) {
 
 
 @Composable
-private fun VyoraIntroOverlay(revealLogo: Boolean, revealName: Boolean) {
-    val transition = rememberInfiniteTransition(label = "vyora_wave")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1050, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "wave_phase"
-    )
-    val logoProgress by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (revealLogo) 1f else 0f,
-        animationSpec = tween(720, easing = FastOutSlowInEasing),
-        label = "logo_merge"
-    )
+private fun VyoraIntroOverlay(revealName: Boolean) {
+    val sweep = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) {
+        sweep.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(1380, easing = FastOutSlowInEasing)
+        )
+    }
+
     val nameOffset by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (revealName) 0f else 22f,
-        animationSpec = tween(620, easing = FastOutSlowInEasing),
+        targetValue = if (revealName) 0f else 24f,
+        animationSpec = tween(720, easing = FastOutSlowInEasing),
         label = "name_slide"
     )
     val nameAlpha by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (revealName) 1f else 0f,
-        animationSpec = tween(620, easing = FastOutSlowInEasing),
+        animationSpec = tween(720, easing = FastOutSlowInEasing),
         label = "name_fade"
     )
 
@@ -520,62 +509,68 @@ private fun VyoraIntroOverlay(revealLogo: Boolean, revealName: Boolean) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                modifier = Modifier.size(164.dp, 142.dp),
+                modifier = Modifier.size(164.dp),
                 contentAlignment = Alignment.Center
             ) {
-                // The launcher artwork assembles from the moving waveform.
+                // Keep the actual launcher icon visible and perfectly still from frame one.
                 Image(
                     painter = painterResource(id = com.vyorasound.app.R.drawable.img_vyora_icon),
                     contentDescription = "Ikon aplikasi Vyora",
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            alpha = logoProgress
-                            scaleX = 0.72f + 0.28f * logoProgress
-                            scaleY = 0.72f + 0.28f * logoProgress
-                        },
+                    modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit
                 )
-                if (logoProgress < 0.98f) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val progress = logoProgress
-                        val waveColor = Color(0xFFBFA0FF)
-                        val glowColor = Color(0xFF8B5CF6)
-                        val centerY = size.height * 0.52f
-                        val travel = (phase * 1.35f + progress * 0.9f) % 1.8f
-                        val amplitude = size.height * (0.12f * (1f - progress) + 0.025f)
-                        val path = androidx.compose.ui.graphics.Path()
-                        val steps = 100
-                        for (i in 0..steps) {
-                            val x = size.width * i / steps
-                            val normalized = i.toFloat() / steps
-                            val envelope = kotlin.math.sin(normalized * Math.PI).toFloat()
-                            val y = centerY + kotlin.math.sin(
-                                normalized * Math.PI * 3.2 + travel * Math.PI * 2
-                            ).toFloat() * amplitude * envelope
-                            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+
+                // Animate a light trace over the waveform already drawn inside the V.
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val progress = sweep.value
+                    if (progress < 1f) {
+                        val w = size.width
+                        val h = size.height
+                        val wavePath = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(w * 0.225f, h * 0.50f)
+                            cubicTo(w * 0.315f, h * 0.50f, w * 0.345f, h * 0.49f, w * 0.385f, h * 0.405f)
+                            cubicTo(w * 0.425f, h * 0.315f, w * 0.455f, h * 0.47f, w * 0.495f, h * 0.585f)
+                            cubicTo(w * 0.535f, h * 0.70f, w * 0.565f, h * 0.59f, w * 0.605f, h * 0.515f)
+                            cubicTo(w * 0.655f, h * 0.435f, w * 0.695f, h * 0.50f, w * 0.775f, h * 0.50f)
                         }
-                        val waveAlpha = 1f - progress * 0.72f
+                        val alpha = (1f - progress).coerceIn(0f, 1f)
+                        val dashPhase = -progress * w * 2.8f
                         drawPath(
-                            path = path,
-                            color = glowColor.copy(alpha = waveAlpha * 0.38f),
-                            style = Stroke(width = size.height * 0.095f, cap = StrokeCap.Round)
+                            path = wavePath,
+                            color = Color(0xFFBFA0FF).copy(alpha = alpha * 0.55f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                width = 8.dp.toPx(),
+                                cap = StrokeCap.Round,
+                                pathEffect = PathEffect.dashPathEffect(
+                                    floatArrayOf(w * 0.22f, w * 2.2f),
+                                    dashPhase
+                                )
+                            )
                         )
                         drawPath(
-                            path = path,
-                            color = waveColor.copy(alpha = waveAlpha),
-                            style = Stroke(width = size.height * 0.045f, cap = StrokeCap.Round)
+                            path = wavePath,
+                            color = Color.White.copy(alpha = alpha * 0.95f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                width = 2.2.dp.toPx(),
+                                cap = StrokeCap.Round,
+                                pathEffect = PathEffect.dashPathEffect(
+                                    floatArrayOf(w * 0.12f, w * 2.3f),
+                                    dashPhase
+                                )
+                            )
                         )
                     }
                 }
             }
-            Spacer(Modifier.padding(top = 18.dp))
+
+            Spacer(Modifier.size(18.dp))
             Text(
                 text = "Vyora",
                 color = Color.White,
-                fontSize = 34.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.5.sp,
+                fontFamily = FontFamily(Font(com.vyorasound.app.R.font.outfit)),
+                fontSize = 36.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.1.sp,
                 modifier = Modifier.graphicsLayer {
                     translationY = nameOffset
                     alpha = nameAlpha
@@ -584,5 +579,3 @@ private fun VyoraIntroOverlay(revealLogo: Boolean, revealName: Boolean) {
         }
     }
 }
-
-private const val nineBars = 9
