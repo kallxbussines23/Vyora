@@ -1,14 +1,29 @@
 import Foundation
 
+private struct ExtractorStreamResponse: Decodable {
+    let videoId: String
+    let url: String
+    let format: String
+    let bitrate: Int
+    let title: String
+    let artist: String
+    let durationSeconds: Int64
+    let artworkUrl: String
+}
+
 enum VyoraServiceError: LocalizedError {
     case invalidResponse
     case noPlayableStream
+    case backendNotConfigured
+    case invalidStreamURL
     case http(Int)
 
     var errorDescription: String? {
         switch self {
         case .invalidResponse: return "Respons server tidak valid."
         case .noPlayableStream: return "Sumber audio yang kompatibel tidak ditemukan."
+        case .backendNotConfigured: return "Alamat server Vyora belum dikonfigurasi."
+        case .invalidStreamURL: return "Server memberikan URL audio yang tidak valid."
         case .http(let code): return "Server merespons HTTP \(code)."
         }
     }
@@ -58,36 +73,36 @@ final class VyoraMusicService {
     }
 
     func resolveStream(for song: VyoraSong) async throws -> URL {
-        let endpoint = URL(string: "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false")!
-        var request = URLRequest(url: endpoint)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue("5", forHTTPHeaderField: "X-YouTube-Client-Name")
-        request.setValue(clientVersion, forHTTPHeaderField: "X-YouTube-Client-Version")
-        request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "context": ["client": [
-                "clientName": "IOS",
-                "clientVersion": clientVersion,
-                "hl": "id",
-                "gl": "ID"
-            ]],
-            "videoId": song.id,
-            "contentCheckOk": true,
-            "racyCheckOk": true
-        ])
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw VyoraServiceError.invalidResponse }
-        guard (200...299).contains(http.statusCode) else { throw VyoraServiceError.http(http.statusCode) }
-        let root = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        let streaming = root?["streamingData"] as? [String: Any]
-        let formats = (streaming?["adaptiveFormats"] as? [[String: Any]] ?? [])
-            .filter { ($0["mimeType"] as? String)?.hasPrefix("audio/") == true && ($0["url"] as? String) != nil }
-            .sorted { ($0["bitrate"] as? Int ?? 0) > ($1["bitrate"] as? Int ?? 0) }
-        guard let raw = formats.first?["url"] as? String, let url = URL(string: raw) else {
-            throw VyoraServiceError.noPlayableStream
+        guard
+            let rawBaseURL = Bundle.main.object(forInfoDictionaryKey: "VYORA_API_BASE_URL") as? String,
+            let baseURL = URL(string: rawBaseURL),
+            baseURL.scheme == "https" || baseURL.host == "127.0.0.1" || baseURL.host == "localhost"
+        else {
+            throw VyoraServiceError.backendNotConfigured
         }
-        return url
+
+        let endpoint = baseURL.appending(path: "api/v1/streams/\\(song.id)")
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "GET"
+        request.timeoutInterval = 45
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw VyoraServiceError.invalidResponse
+        }
+        guard (200...299).contains(http.statusCode) else {
+            throw VyoraServiceError.http(http.statusCode)
+        }
+
+        let resolved = try JSONDecoder().decode(ExtractorStreamResponse.self, from: data)
+        guard
+            let streamURL = URL(string: resolved.url),
+            streamURL.scheme == "https",
+            streamURL.host != nil
+        else {
+            throw VyoraServiceError.invalidStreamURL
+        }
+        return streamURL
     }
 
     func lyrics(for song: VyoraSong) async throws -> VyoraLyrics? {
