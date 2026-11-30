@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
@@ -75,7 +76,8 @@ fun DetailScreen(
     onOpenAlbum: (Album) -> Unit,
     onOpenArtist: (Artist) -> Unit,
     onOpenPlaylist: (Playlist) -> Unit,
-    onOpenMood: (MoodCategory) -> Unit
+    onOpenMood: (MoodCategory) -> Unit,
+    onDownloadSongs: (List<Song>) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val likedIds by viewModel.likedSongIds.collectAsStateWithLifecycle()
@@ -311,7 +313,8 @@ fun DetailScreen(
                                     onShuffle = {
                                         val s = album.songs.shuffled()
                                         onPlaySong(s.first(), s)
-                                    }
+                                    },
+                                    onDownloadAll = { viewModel.downloadAllSongs(onDownloadSongs) }
                                 )
                             }
                             itemsIndexed(album.songs, key = { idx, s -> "alb_${idx}_${s.id}" }) { index, song ->
@@ -354,7 +357,8 @@ fun DetailScreen(
                                     onShuffle = {
                                         val s = playlist.songs.shuffled()
                                         onPlaySong(s.first(), s)
-                                    }
+                                    },
+                                    onDownloadAll = { viewModel.downloadAllSongs(onDownloadSongs) }
                                 )
                             }
 
@@ -472,7 +476,8 @@ private fun DetailArtworkHeader(
     thumbnailUrl: String,
     hasSongs: Boolean,
     onPlayAll: () -> Unit,
-    onShuffle: () -> Unit
+    onShuffle: () -> Unit,
+    onDownloadAll: (() -> Unit)? = null
 ) {
     Column(
         modifier = Modifier
@@ -524,7 +529,7 @@ private fun DetailArtworkHeader(
             )
         }
         if (hasSongs) {
-            DetailActionButtons(onPlayAll = onPlayAll, onShuffle = onShuffle)
+            DetailActionButtons(onPlayAll = onPlayAll, onShuffle = onShuffle, onDownloadAll = onDownloadAll)
         }
     }
 }
@@ -532,7 +537,8 @@ private fun DetailArtworkHeader(
 @Composable
 private fun DetailActionButtons(
     onPlayAll: () -> Unit,
-    onShuffle: () -> Unit
+    onShuffle: () -> Unit,
+    onDownloadAll: (() -> Unit)? = null
 ) {
     Row(
         modifier = Modifier
@@ -566,6 +572,21 @@ private fun DetailActionButtons(
             Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(6.dp))
             Text("Acak")
+        }
+        if (onDownloadAll != null) {
+            IconButton(
+                onClick = onDownloadAll,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(NexaColors.GlassStrong)
+            ) {
+                Icon(
+                    Icons.Rounded.Download,
+                    contentDescription = "Unduh semua",
+                    tint = NexaColors.Primary
+                )
+            }
         }
     }
 }
