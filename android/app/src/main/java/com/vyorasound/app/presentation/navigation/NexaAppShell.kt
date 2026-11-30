@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -135,9 +136,10 @@ fun NexaAppShell(container: AppContainer) {
     var revealVyoraName by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(1500)
+        // Let the one-shot animated WebP finish before revealing the app name.
+        kotlinx.coroutines.delay(9800)
         revealVyoraName = true
-        kotlinx.coroutines.delay(1450)
+        kotlinx.coroutines.delay(1000)
         showVyoraIntro = false
     }
 
@@ -494,158 +496,56 @@ fun NexaAppShell(container: AppContainer) {
 }
 
 
-private data class VyoraIntroLayers(val v: Bitmap, val wave: Bitmap)
-
-private fun makeVyoraIntroLayers(context: Context): VyoraIntroLayers {
-    val source = BitmapFactory.decodeResource(context.resources, com.vyorasound.app.R.drawable.img_vyora_icon)
-        .copy(Bitmap.Config.ARGB_8888, true)
-    val width = source.width
-    val height = source.height
-    val pixels = IntArray(width * height)
-    source.getPixels(pixels, 0, width, 0, 0, width, height)
-    val corner = pixels[0]
-    val br = android.graphics.Color.red(corner).toFloat()
-    val bg = android.graphics.Color.green(corner).toFloat()
-    val bb = android.graphics.Color.blue(corner).toFloat()
-    val polygon = listOf(
-        67f to 149f, 78f to 148f, 91f to 146f, 101f to 139f,
-        108f to 126f, 114f to 111f, 120f to 105f, 128f to 108f,
-        134f to 119f, 141f to 139f, 149f to 161f, 155f to 177f,
-        162f to 181f, 170f to 177f, 179f to 164f, 188f to 153f,
-        198f to 148f, 211f to 149f, 232f to 151f, 215f to 154f,
-        201f to 156f, 190f to 161f, 182f to 174f, 173f to 187f,
-        163f to 193f, 154f to 192f, 146f to 185f, 139f to 170f,
-        131f to 149f, 124f to 133f, 119f to 126f, 114f to 132f,
-        108f to 144f, 99f to 151f, 87f to 154f, 75f to 153f
-    )
-    fun inside(px: Float, py: Float): Boolean {
-        var hit = false
-        var j = polygon.lastIndex
-        for (i in polygon.indices) {
-            val (xi, yi) = polygon[i]
-            val (xj, yj) = polygon[j]
-            if ((yi > py) != (yj > py) &&
-                px < (xj - xi) * (py - yi) / ((yj - yi).takeIf { it != 0f } ?: 0.0001f) + xi
-            ) hit = !hit
-            j = i
-        }
-        return hit
-    }
-    val vPixels = IntArray(pixels.size)
-    val wavePixels = IntArray(pixels.size)
-    val sx = 300f / width
-    val sy = 305f / height
-    for (y in 0 until height) {
-        for (x in 0 until width) {
-            val index = y * width + x
-            val color = pixels[index]
-            val r = android.graphics.Color.red(color).toFloat()
-            val g = android.graphics.Color.green(color).toFloat()
-            val b = android.graphics.Color.blue(color).toFloat()
-            val distance = kotlin.math.sqrt((r-br)*(r-br) + (g-bg)*(g-bg) + (b-bb)*(b-bb))
-            val alpha = (((distance - 10f) / 38f).coerceIn(0f, 1f) * 255f).toInt()
-            if (alpha > 0) {
-                val clean = (color and 0x00FFFFFF) or (alpha shl 24)
-                val lx = x * sx
-                val ly = y * sy
-                // Preserve the two original V rails when the ribbon crosses them.
-                // This avoids the visibly chopped/jagged V produced by a broad crop.
-                fun distanceToSegment(px: Float, py: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
-                    val dx = bx - ax
-                    val dy = by - ay
-                    val t = (((px - ax) * dx + (py - ay) * dy) /
-                        (dx * dx + dy * dy)).coerceIn(0f, 1f)
-                    return kotlin.math.sqrt(
-                        (px - (ax + t * dx)) * (px - (ax + t * dx)) +
-                        (py - (ay + t * dy)) * (py - (ay + t * dy))
-                    )
-                }
-                val onOriginalVRail =
-                    distanceToSegment(lx, ly, 72f, 82f, 150f, 230f) < 8.5f ||
-                    distanceToSegment(lx, ly, 228f, 82f, 150f, 230f) < 8.5f
-                if (inside(lx, ly) && !onOriginalVRail) wavePixels[index] = clean
-                else vPixels[index] = clean
-            }
-        }
-    }
-    return VyoraIntroLayers(
-        Bitmap.createBitmap(vPixels, width, height, Bitmap.Config.ARGB_8888),
-        Bitmap.createBitmap(wavePixels, width, height, Bitmap.Config.ARGB_8888)
-    )
-}
-
 @Composable
 private fun VyoraIntroOverlay(revealName: Boolean) {
-    val context = LocalContext.current
-    val layers = remember(context) { makeVyoraIntroLayers(context) }
-    val progress = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(Unit) {
-        progress.animateTo(
-            1f,
-            animationSpec = tween(1750, easing = FastOutSlowInEasing)
-        )
-    }
-    val p = progress.value
-    val nameOffset by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (revealName) 0f else 24f,
-        animationSpec = tween(720, easing = FastOutSlowInEasing),
-        label = "name_slide"
-    )
-    val nameAlpha by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (revealName) 1f else 0f,
-        animationSpec = tween(720, easing = FastOutSlowInEasing),
-        label = "name_fade"
-    )
-
     Box(
         modifier = Modifier.fillMaxSize().background(Color(0xFF09090D)),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Canvas(modifier = Modifier.size(220.dp)) {
-                val target = RectF(0f, 0f, size.width, size.height)
-                drawIntoCanvas { canvas ->
-                    val native = canvas.nativeCanvas
-                    val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG or NativePaint.FILTER_BITMAP_FLAG)
-                    native.drawBitmap(layers.v, null, target, paint)
-
-                    // Organic travel: the extracted original ribbon bends, rocks and
-                    // gently compresses as it threads through the stationary V.
-                    val waveTravel = (1f - p) * -size.width * 0.42f
-                    val rotation = (1f - p) * -12f + sin(p * PI.toFloat() * 2f) * 2.8f
-                    val settle = sin(p * PI.toFloat()) 
-                    val scaleX = 0.88f + 0.12f * p + settle * 0.045f
-                    val scaleY = 0.94f + 0.06f * p - settle * 0.035f
-                    native.save()
-                    native.rotate(rotation, size.width / 2f, size.height / 2f)
-                    native.scale(scaleX, scaleY, size.width / 2f, size.height / 2f)
-
-                    // Draw narrow vertical slices with phase-shifted offsets. The
-                    // different phases make the ribbon visibly ripple like a wave
-                    // while it travels from left to right, rather than sliding as
-                    // one rigid sticker.
-                    val slices = 36
-                    val sliceWidth = size.width / slices
-                    for (slice in 0 until slices) {
-                        val left = slice * sliceWidth
-                        val right = if (slice == slices - 1) size.width else left + sliceWidth + 1f
-                        val phase = slice.toFloat() / slices
-                        val ripple = sin(phase * PI.toFloat() * 3.2f - p * PI.toFloat() * 5.5f)
-                        val envelope = (1f - p * 0.72f).coerceIn(0.28f, 1f)
-                        val vertical = ripple * size.height * 0.055f * envelope
-                        val src = Rect(left.toInt(), 0, right.toInt().coerceAtLeast(left.toInt() + 1), size.height.toInt())
-                        val dst = RectF(
-                            left + waveTravel,
-                            vertical,
-                            right + waveTravel,
-                            size.height + vertical
-                        )
-                        native.drawBitmap(layers.wave, src, dst, paint)
+            androidx.compose.ui.viewinterop.AndroidView(
+                modifier = Modifier.fillMaxWidth(0.82f).aspectRatio(16f / 9f),
+                factory = { context ->
+                    android.widget.ImageView(context).apply {
+                        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            val source = android.graphics.ImageDecoder.createSource(context.resources, com.vyorasound.app.R.drawable.vyora_intro)
+                            val drawable = android.graphics.ImageDecoder.decodeDrawable(source)
+                            setImageDrawable(drawable)
+                            (drawable as? android.graphics.drawable.AnimatedImageDrawable)?.apply {
+                                repeatCount = 0
+                                start()
+                            }
+                        } else {
+                            setImageResource(com.vyorasound.app.R.drawable.vyora_intro)
+                        }
                     }
-                    native.restore()
+                },
+                update = { view ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        (view.drawable as? android.graphics.drawable.AnimatedImageDrawable)?.let {
+                            if (!it.isRunning) it.start()
+                        }
+                    }
+                },
+                onRelease = { view ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        (view.drawable as? android.graphics.drawable.AnimatedImageDrawable)?.stop()
+                    }
                 }
-            }
+            )
             Spacer(Modifier.size(18.dp))
+            val nameOffset by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (revealName) 0f else 24f,
+                animationSpec = tween(720, easing = FastOutSlowInEasing),
+                label = "name_slide"
+            )
+            val nameAlpha by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (revealName) 1f else 0f,
+                animationSpec = tween(720, easing = FastOutSlowInEasing),
+                label = "name_fade"
+            )
             Text(
                 text = "Vyora",
                 color = Color.White,
@@ -653,10 +553,7 @@ private fun VyoraIntroOverlay(revealName: Boolean) {
                 fontSize = 36.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 1.1.sp,
-                modifier = Modifier.graphicsLayer {
-                    translationY = nameOffset
-                    alpha = nameAlpha
-                }
+                modifier = Modifier.graphicsLayer { translationY = nameOffset; alpha = nameAlpha }
             )
         }
     }
