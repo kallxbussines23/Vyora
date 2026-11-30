@@ -112,7 +112,12 @@ fun LibraryScreen(
     var showDownloadInbox by rememberSaveable { mutableStateOf(false) }
     var newPlaylistTitle by remember { mutableStateOf("") }
 
-    if (showPosterMaker) {\n        PosterMakerScreen(playlists = playlists, onBack = { showPosterMaker = false })\n        return\n    }\n\n    if (showDownloadInbox) {
+    if (showPosterMaker) {
+        PosterMakerScreen(playlists = playlists, onBack = { showPosterMaker = false })
+        return
+    }
+
+    if (showDownloadInbox) {
         AlertDialog(
             onDismissRequest = { showDownloadInbox = false },
             containerColor = NexaColors.SurfaceHigh,
