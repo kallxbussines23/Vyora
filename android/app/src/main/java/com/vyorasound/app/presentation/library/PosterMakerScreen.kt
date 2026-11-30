@@ -634,12 +634,12 @@ private fun renderVyoraPoster(
         color = 0xFFF4F4F7.toInt(); textSize = 34f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
     val cardCanvasScale = (height.toFloat() / 1680f) * coverScale
-    canvas.save()
-    canvas.scale(cardCanvasScale, cardCanvasScale)
     listOf(false, true).forEach { drawFront ->
         if (drawFront && foreground != null) {
             canvas.drawBitmap(foreground, null, RectF(left, top, left + drawWidth, top + drawHeight), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         }
+        canvas.save()
+        canvas.scale(cardCanvasScale, cardCanvasScale)
         songs.take(4).forEachIndexed { index, song ->
             if ((song.id in frontSongIds) == drawFront) {
                 val r = layouts[index]
@@ -711,8 +711,8 @@ private fun renderVyoraPoster(
                 canvas.restore()
             }
         }
+        canvas.restore()
     }
-    canvas.restore()
 
     val footer = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xD90A0B10.toInt() }
     canvas.drawRect(0f, height - 58f, width.toFloat(), height.toFloat(), footer)
