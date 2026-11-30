@@ -21,6 +21,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Favorite
@@ -44,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -96,6 +100,7 @@ fun LibraryScreen(
     val likedIds = remember(likedSongs) { likedSongs.map { it.id }.toSet() }
 
     var showCreateDialog by remember { mutableStateOf(false) }
+    var showArchive by rememberSaveable { mutableStateOf(false) }
     var newPlaylistTitle by remember { mutableStateOf("") }
 
     if (showCreateDialog) {
@@ -155,311 +160,276 @@ fun LibraryScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (showArchive) {
+                    IconButton(
+                        onClick = { showArchive = false },
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(NexaColors.GlassStrong)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ArrowBack,
+                            contentDescription = "Kembali ke Pustaka",
+                            tint = NexaColors.TextPrimary
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                }
                 Text(
-                    text = "Pustaka",
+                    text = if (showArchive) "Archive" else "Pustaka",
                     style = MaterialTheme.typography.displaySmall,
                     color = NexaColors.TextPrimary
                 )
             }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (onYouTubeAccountClick != null) {
+            if (!showArchive) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (onYouTubeAccountClick != null) {
+                        IconButton(
+                            onClick = onYouTubeAccountClick,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isYouTubeSignedIn) NexaColors.Primary.copy(alpha = 0.2f)
+                                    else NexaColors.GlassStrong
+                                )
+                                .testTag("library_youtube_account_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Person,
+                                contentDescription = if (isYouTubeSignedIn) "Akun YouTube terhubung"
+                                else "Hubungkan akun YouTube opsional",
+                                tint = if (isYouTubeSignedIn) NexaColors.Primary else NexaColors.TextSecondary
+                            )
+                        }
+                    }
                     IconButton(
-                        onClick = onYouTubeAccountClick,
+                        onClick = { showCreateDialog = true },
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)
-                            .background(
-                                if (isYouTubeSignedIn) {
-                                    NexaColors.Primary.copy(alpha = 0.2f)
-                                } else {
-                                    NexaColors.GlassStrong
-                                }
-                            )
-                            .testTag("library_youtube_account_button")
+                            .background(NexaColors.GlassStrong)
+                            .testTag("create_playlist_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Person,
-                            contentDescription = if (isYouTubeSignedIn) {
-                                "Akun YouTube terhubung"
-                            } else {
-                                "Hubungkan akun YouTube opsional"
-                            },
-                            tint = if (isYouTubeSignedIn) NexaColors.Primary else NexaColors.TextSecondary
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Buat playlist",
+                            tint = NexaColors.Primary
                         )
                     }
                 }
-                IconButton(
-                    onClick = { showCreateDialog = true },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(NexaColors.GlassStrong)
-                        .testTag("create_playlist_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "Buat playlist",
-                        tint = NexaColors.Primary
-                    )
-                }
             }
         }
 
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(bottom = 12.dp)
-        ) {
-            items(LibraryTab.entries, key = { it.name }) { tab ->
-                val count = when (tab) {
-                    LibraryTab.LIKED -> likedSongs.size
-                    LibraryTab.PLAYLISTS -> playlists.size
-                    LibraryTab.ALBUMS -> albums.size
-                    LibraryTab.ARTISTS -> artists.size
-                    LibraryTab.RECENT -> recentlyPlayed.size
-                    LibraryTab.OFFLINE -> offlineSongs.size
-                }
-                GlassPill(
-                    selected = selectedTab == tab,
-                    onClick = { viewModel.selectTab(tab) },
-                    modifier = Modifier.testTag("library_tab_${tab.name.lowercase()}")
-                ) {
-                    Text(
-                        text = if (count > 0) "${tab.label} ($count)" else tab.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selectedTab == tab) NexaColors.Primary else NexaColors.TextSecondary
-                    )
-                }
-            }
-        }
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            when (selectedTab) {
-                LibraryTab.LIKED -> {
-                    if (likedSongs.isEmpty()) {
-                        item(key = "empty_liked") {
-                            EmptyStateCard(
-                                icon = Icons.Rounded.Favorite,
-                                title = "Belum ada lagu disukai",
-                                subtitle = "Simpan lagu dengan ikon hati.",
-                                actionLabel = "Cari musik",
-                                onAction = onNavigateToSearch
-                            )
-                        }
-                    } else {
-                        item(key = "liked_actions") {
-                            PlaybackActionBar(
-                                onPlayAll = { onPlaySong(likedSongs.first(), likedSongs) },
-                                onShuffleAll = {
-                                    val shuffled = likedSongs.shuffled()
-                                    onPlaySong(shuffled.first(), shuffled)
-                                }
-                            )
-                        }
-                        items(likedSongs, key = { "liked_${it.id}" }) { song ->
-                            SongRowItem(
-                                song = song,
-                                isPlaying = song.id == currentSongId,
-                                isLiked = true,
-                                onClick = { onPlaySong(song, likedSongs) },
-                                onToggleLike = { onToggleLike(song) },
-                                onPlayNext = { onPlayNext(song) },
-                                onAddToQueue = { onAddToQueue(song) },
-                                onAddToPlaylist = { onAddToPlaylist(song) },
-                                onOpenArtist = { id -> onOpenArtist(Artist(id = id, name = song.artist)) },
-                                onOpenAlbum = { id -> onOpenAlbum(Album(id = id, title = song.album.orEmpty(), artist = song.artist)) }
-                            )
-                        }
+        if (showArchive) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(bottom = 12.dp)
+            ) {
+                items(LibraryTab.entries, key = { it.name }) { tab ->
+                    val count = when (tab) {
+                        LibraryTab.LIKED -> likedSongs.size
+                        LibraryTab.PLAYLISTS -> playlists.size
+                        LibraryTab.ALBUMS -> albums.size
+                        LibraryTab.ARTISTS -> artists.size
+                        LibraryTab.RECENT -> recentlyPlayed.size
+                        LibraryTab.OFFLINE -> offlineSongs.size
+                    }
+                    GlassPill(
+                        selected = selectedTab == tab,
+                        onClick = { viewModel.selectTab(tab) },
+                        modifier = Modifier.testTag("library_tab_${tab.name.lowercase()}")
+                    ) {
+                        Text(
+                            text = if (count > 0) "${tab.label} ($count)" else tab.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (selectedTab == tab) NexaColors.Primary else NexaColors.TextSecondary
+                        )
                     }
                 }
-
-                LibraryTab.PLAYLISTS -> {
-                    if (playlists.isEmpty()) {
-                        item(key = "empty_playlists") {
-                            EmptyStateCard(
-                                icon = Icons.Rounded.PlaylistPlay,
-                                title = "Belum ada playlist",
-                                subtitle = "Buat playlist dengan tombol +.",
-                                actionLabel = "Buat playlist",
-                                onAction = { showCreateDialog = true }
-                            )
+            }
+        }
+        if (showArchive) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                when (selectedTab) {
+                    LibraryTab.LIKED -> {
+                        if (likedSongs.isEmpty()) {
+                            item(key = "empty_liked") {
+                                EmptyStateCard(
+                                    icon = Icons.Rounded.Favorite,
+                                    title = "Belum ada lagu disukai",
+                                    subtitle = "Simpan lagu dengan ikon hati.",
+                                    actionLabel = "Cari musik",
+                                    onAction = onNavigateToSearch
+                                )
+                            }
+                        } else {
+                            item(key = "liked_actions") {
+                                PlaybackActionBar(
+                                    onPlayAll = { onPlaySong(likedSongs.first(), likedSongs) },
+                                    onShuffleAll = {
+                                        val shuffled = likedSongs.shuffled()
+                                        onPlaySong(shuffled.first(), shuffled)
+                                    }
+                                )
+                            }
+                            items(likedSongs, key = { "liked_${it.id}" }) { song ->
+                                SongRowItem(
+                                    song = song,
+                                    isPlaying = song.id == currentSongId,
+                                    isLiked = true,
+                                    onClick = { onPlaySong(song, likedSongs) },
+                                    onToggleLike = { onToggleLike(song) },
+                                    onPlayNext = { onPlayNext(song) },
+                                    onAddToQueue = { onAddToQueue(song) },
+                                    onAddToPlaylist = { onAddToPlaylist(song) },
+                                    onOpenArtist = { id -> onOpenArtist(Artist(id = id, name = song.artist)) },
+                                    onOpenAlbum = { id -> onOpenAlbum(Album(id = id, title = song.album.orEmpty(), artist = song.artist)) }
+                                )
+                            }
                         }
-                    } else {
-                        items(playlists, key = { "lib_pl_${it.browseId}" }) { playlist ->
-                            GlassCard(
-                                shape = RoundedCornerShape(18.dp),
-                                backgroundAlpha = 0.45f,
-                                onClick = { onOpenPlaylist(playlist) }
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                    }
+    
+                    LibraryTab.PLAYLISTS -> {
+                        if (playlists.isEmpty()) {
+                            item(key = "empty_playlists") {
+                                EmptyStateCard(
+                                    icon = Icons.Rounded.PlaylistPlay,
+                                    title = "Belum ada playlist",
+                                    subtitle = "Buat playlist dengan tombol +.",
+                                    actionLabel = "Buat playlist",
+                                    onAction = { showCreateDialog = true }
+                                )
+                            }
+                        } else {
+                            items(playlists, key = { "lib_pl_${it.browseId}" }) { playlist ->
+                                GlassCard(
+                                    shape = RoundedCornerShape(18.dp),
+                                    backgroundAlpha = 0.45f,
+                                    onClick = { onOpenPlaylist(playlist) }
                                 ) {
-                                    if (playlist.thumbnailUrl.isNotBlank()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        if (playlist.thumbnailUrl.isNotBlank()) {
+                                            NexaArtwork(
+                                                url = playlist.thumbnailUrl,
+                                                contentDescription = playlist.title,
+                                                shape = RoundedCornerShape(14.dp),
+                                                modifier = Modifier.size(56.dp)
+                                            )
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(56.dp)
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(NexaColors.Primary.copy(alpha = 0.16f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.PlaylistPlay,
+                                                    contentDescription = null,
+                                                    tint = NexaColors.Primary,
+                                                    modifier = Modifier.size(28.dp)
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.width(14.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = playlist.title,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = NexaColors.TextPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = listOfNotNull(
+                                                    playlist.author.takeIf { it.isNotBlank() },
+                                                    playlist.trackCountText.takeIf { it.isNotBlank() }
+                                                ).joinToString(" • "),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = NexaColors.TextSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        if (playlist.isUserCreated) {
+                                            IconButton(
+                                                onClick = { viewModel.deletePlaylist(playlist.id) },
+                                                modifier = Modifier.size(48.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.DeleteOutline,
+                                                    contentDescription = "Hapus playlist",
+                                                    tint = NexaColors.TextSecondary
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+    
+                    LibraryTab.ALBUMS -> {
+                        if (albums.isEmpty()) {
+                            item(key = "empty_albums") {
+                                EmptyStateCard(
+                                    icon = Icons.Rounded.Album,
+                                    title = "Belum ada album",
+                                    subtitle = "Simpan album dari halamannya.",
+                                    actionLabel = "Temukan album",
+                                    onAction = onNavigateToSearch
+                                )
+                            }
+                        } else {
+                            items(albums, key = { "lib_alb_${it.browseId}" }) { album ->
+                                GlassCard(
+                                    shape = RoundedCornerShape(18.dp),
+                                    backgroundAlpha = 0.45f,
+                                    onClick = { onOpenAlbum(album) }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         NexaArtwork(
-                                            url = playlist.thumbnailUrl,
-                                            contentDescription = playlist.title,
+                                            url = album.thumbnailUrl,
+                                            contentDescription = album.title,
                                             shape = RoundedCornerShape(14.dp),
                                             modifier = Modifier.size(56.dp)
                                         )
-                                    } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(56.dp)
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(NexaColors.Primary.copy(alpha = 0.16f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.PlaylistPlay,
-                                                contentDescription = null,
-                                                tint = NexaColors.Primary,
-                                                modifier = Modifier.size(28.dp)
-                                            )
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.width(14.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = playlist.title,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = NexaColors.TextPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = listOfNotNull(
-                                                playlist.author.takeIf { it.isNotBlank() },
-                                                playlist.trackCountText.takeIf { it.isNotBlank() }
-                                            ).joinToString(" • "),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = NexaColors.TextSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    if (playlist.isUserCreated) {
-                                        IconButton(
-                                            onClick = { viewModel.deletePlaylist(playlist.id) },
-                                            modifier = Modifier.size(48.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.DeleteOutline,
-                                                contentDescription = "Hapus playlist",
-                                                tint = NexaColors.TextSecondary
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                LibraryTab.ALBUMS -> {
-                    if (albums.isEmpty()) {
-                        item(key = "empty_albums") {
-                            EmptyStateCard(
-                                icon = Icons.Rounded.Album,
-                                title = "Belum ada album",
-                                subtitle = "Simpan album dari halamannya.",
-                                actionLabel = "Temukan album",
-                                onAction = onNavigateToSearch
-                            )
-                        }
-                    } else {
-                        items(albums, key = { "lib_alb_${it.browseId}" }) { album ->
-                            GlassCard(
-                                shape = RoundedCornerShape(18.dp),
-                                backgroundAlpha = 0.45f,
-                                onClick = { onOpenAlbum(album) }
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    NexaArtwork(
-                                        url = album.thumbnailUrl,
-                                        contentDescription = album.title,
-                                        shape = RoundedCornerShape(14.dp),
-                                        modifier = Modifier.size(56.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(14.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = album.title,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = NexaColors.TextPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = listOfNotNull(album.artist.takeIf { it.isNotBlank() }, album.year)
-                                                .joinToString(" • "),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = NexaColors.TextSecondary,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                LibraryTab.ARTISTS -> {
-                    if (artists.isEmpty()) {
-                        item(key = "empty_artists") {
-                            EmptyStateCard(
-                                icon = Icons.Rounded.Person,
-                                title = "Belum mengikuti artis",
-                                subtitle = "Ikuti artis dari profilnya.",
-                                actionLabel = "Cari artis",
-                                onAction = onNavigateToSearch
-                            )
-                        }
-                    } else {
-                        items(artists, key = { "lib_art_${it.browseId}" }) { artist ->
-                            GlassCard(
-                                shape = RoundedCornerShape(18.dp),
-                                backgroundAlpha = 0.45f,
-                                onClick = { onOpenArtist(artist) }
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    NexaArtwork(
-                                        url = artist.thumbnailUrl,
-                                        contentDescription = artist.name,
-                                        shape = CircleShape,
-                                        modifier = Modifier.size(56.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(14.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = artist.name,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = NexaColors.TextPrimary,
-                                            maxLines = 1
-                                        )
-                                        if (artist.subtitle.isNotBlank()) {
+                                        Spacer(modifier = Modifier.width(14.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = artist.subtitle,
+                                                text = album.title,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = NexaColors.TextPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = listOfNotNull(album.artist.takeIf { it.isNotBlank() }, album.year)
+                                                    .joinToString(" • "),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = NexaColors.TextSecondary,
                                                 maxLines = 1
@@ -470,152 +440,255 @@ fun LibraryScreen(
                             }
                         }
                     }
-                }
-
-                LibraryTab.OFFLINE -> {
-                    if (downloadProgress.isNotEmpty()) {
-                        item(key = "offline_downloads_header") {
-                            Text(
-                                text = "Sedang Diunduh",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = NexaColors.TextPrimary,
-                                modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
-                            )
-                        }
-                        items(downloadProgress, key = { "download_" + it.song.id }) { task ->
-                            GlassCard(shape = RoundedCornerShape(18.dp), backgroundAlpha = 0.45f) {
-                                Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
-                                    Text(
-                                        text = task.song.title,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = NexaColors.TextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = when {
-                                            task.totalBytes == -2L -> "Unduhan gagal"
-                                            task.totalBytes > 0L -> "${(task.progress * 100).toInt()}% • ${formatDownloadSize(task.downloadedBytes)} / ${formatDownloadSize(task.totalBytes)}"
-                                            task.downloadedBytes > 0L -> "${formatDownloadSize(task.downloadedBytes)} • Mengunduh"
-                                            else -> "Menyiapkan unduhan…"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = NexaColors.TextSecondary,
-                                        modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
-                                    )
-                                    LinearProgressIndicator(
-                                        progress = { task.progress },
-                                        modifier = Modifier.fillMaxWidth().height(5.dp),
-                                        color = NexaColors.Primary,
-                                        trackColor = NexaColors.GlassBorder
-                                    )
+    
+                    LibraryTab.ARTISTS -> {
+                        if (artists.isEmpty()) {
+                            item(key = "empty_artists") {
+                                EmptyStateCard(
+                                    icon = Icons.Rounded.Person,
+                                    title = "Belum mengikuti artis",
+                                    subtitle = "Ikuti artis dari profilnya.",
+                                    actionLabel = "Cari artis",
+                                    onAction = onNavigateToSearch
+                                )
+                            }
+                        } else {
+                            items(artists, key = { "lib_art_${it.browseId}" }) { artist ->
+                                GlassCard(
+                                    shape = RoundedCornerShape(18.dp),
+                                    backgroundAlpha = 0.45f,
+                                    onClick = { onOpenArtist(artist) }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        NexaArtwork(
+                                            url = artist.thumbnailUrl,
+                                            contentDescription = artist.name,
+                                            shape = CircleShape,
+                                            modifier = Modifier.size(56.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(14.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = artist.name,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = NexaColors.TextPrimary,
+                                                maxLines = 1
+                                            )
+                                            if (artist.subtitle.isNotBlank()) {
+                                                Text(
+                                                    text = artist.subtitle,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = NexaColors.TextSecondary,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                    if (offlineSongs.isEmpty()) {
-                        item(key = "empty_offline") {
-                            EmptyStateCard(
-                                icon = Icons.Rounded.PlayArrow,
-                                title = "Belum ada Offline Music",
-                                subtitle = "Unduh lagu dari pemutar untuk menyimpannya di Vyora."
-                            )
-                        }
-                    } else {
-                        item(key = "offline_actions") {
-                            PlaybackActionBar(
-                                onPlayAll = { onPlayOfflineSong(offlineSongs.first(), offlineSongs) },
-                                onShuffleAll = {
-                                    val shuffled = offlineSongs.shuffled()
-                                    onPlayOfflineSong(shuffled.first(), shuffled)
-                                }
-                            )
-                        }
-                        items(offlineSongs, key = { "offline_" + it.song.id }) { track ->
-                            GlassCard(
-                                shape = RoundedCornerShape(18.dp),
-                                backgroundAlpha = 0.45f,
-                                onClick = { onPlayOfflineSong(track, offlineSongs) }
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    NexaArtwork(
-                                        url = track.song.thumbnailUrl,
-                                        contentDescription = track.song.title,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.size(54.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
+    
+                    LibraryTab.OFFLINE -> {
+                        if (downloadProgress.isNotEmpty()) {
+                            item(key = "offline_downloads_header") {
+                                Text(
+                                    text = "Sedang Diunduh",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = NexaColors.TextPrimary,
+                                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                                )
+                            }
+                            items(downloadProgress, key = { "download_" + it.song.id }) { task ->
+                                GlassCard(shape = RoundedCornerShape(18.dp), backgroundAlpha = 0.45f) {
+                                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
                                         Text(
-                                            text = track.song.title,
+                                            text = task.song.title,
                                             style = MaterialTheme.typography.titleSmall,
                                             color = NexaColors.TextPrimary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = track.song.artist,
+                                            text = when {
+                                                task.totalBytes == -2L -> "Unduhan gagal"
+                                                task.totalBytes > 0L -> "${(task.progress * 100).toInt()}% • ${formatDownloadSize(task.downloadedBytes)} / ${formatDownloadSize(task.totalBytes)}"
+                                                task.downloadedBytes > 0L -> "${formatDownloadSize(task.downloadedBytes)} • Mengunduh"
+                                                else -> "Menyiapkan unduhan…"
+                                            },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = NexaColors.TextSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
                                         )
-                                    }
-                                    IconButton(onClick = { onDeleteOfflineSong(track.song.id) }) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.DeleteOutline,
-                                            contentDescription = "Hapus lagu offline",
-                                            tint = NexaColors.TextSecondary
+                                        LinearProgressIndicator(
+                                            progress = { task.progress },
+                                            modifier = Modifier.fillMaxWidth().height(5.dp),
+                                            color = NexaColors.Primary,
+                                            trackColor = NexaColors.GlassBorder
                                         )
                                     }
                                 }
                             }
                         }
+                        if (offlineSongs.isEmpty()) {
+                            item(key = "empty_offline") {
+                                EmptyStateCard(
+                                    icon = Icons.Rounded.PlayArrow,
+                                    title = "Belum ada Offline Music",
+                                    subtitle = "Unduh lagu dari pemutar untuk menyimpannya di Vyora."
+                                )
+                            }
+                        } else {
+                            item(key = "offline_actions") {
+                                PlaybackActionBar(
+                                    onPlayAll = { onPlayOfflineSong(offlineSongs.first(), offlineSongs) },
+                                    onShuffleAll = {
+                                        val shuffled = offlineSongs.shuffled()
+                                        onPlayOfflineSong(shuffled.first(), shuffled)
+                                    }
+                                )
+                            }
+                            items(offlineSongs, key = { "offline_" + it.song.id }) { track ->
+                                GlassCard(
+                                    shape = RoundedCornerShape(18.dp),
+                                    backgroundAlpha = 0.45f,
+                                    onClick = { onPlayOfflineSong(track, offlineSongs) }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        NexaArtwork(
+                                            url = track.song.thumbnailUrl,
+                                            contentDescription = track.song.title,
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier.size(54.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = track.song.title,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = NexaColors.TextPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = track.song.artist,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = NexaColors.TextSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        IconButton(onClick = { onDeleteOfflineSong(track.song.id) }) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.DeleteOutline,
+                                                contentDescription = "Hapus lagu offline",
+                                                tint = NexaColors.TextSecondary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+    
+                    LibraryTab.RECENT -> {
+                        if (recentlyPlayed.isEmpty()) {
+                            item(key = "empty_recent") {
+                                EmptyStateCard(
+                                    icon = Icons.Rounded.History,
+                                    title = "Belum ada riwayat putar",
+                                    subtitle = "Lagu yang diputar muncul di sini."
+                                )
+                            }
+                        } else {
+                            item(key = "recent_actions") {
+                                PlaybackActionBar(
+                                    onPlayAll = { onPlaySong(recentlyPlayed.first(), recentlyPlayed) },
+                                    onShuffleAll = {
+                                        val shuffled = recentlyPlayed.shuffled()
+                                        onPlaySong(shuffled.first(), shuffled)
+                                    }
+                                )
+                            }
+                            items(recentlyPlayed, key = { "rec_${it.id}" }) { song ->
+                                SongRowItem(
+                                    song = song,
+                                    isPlaying = song.id == currentSongId,
+                                    isLiked = song.id in likedIds,
+                                    onClick = { onPlaySong(song, recentlyPlayed) },
+                                    onToggleLike = { onToggleLike(song) },
+                                    onPlayNext = { onPlayNext(song) },
+                                    onAddToQueue = { onAddToQueue(song) },
+                                    onAddToPlaylist = { onAddToPlaylist(song) },
+                                    onOpenArtist = { id -> onOpenArtist(Artist(id = id, name = song.artist)) },
+                                    onOpenAlbum = { id -> onOpenAlbum(Album(id = id, title = song.album.orEmpty(), artist = song.artist)) }
+                                )
+                            }
+                        }
                     }
                 }
-
-                LibraryTab.RECENT -> {
-                    if (recentlyPlayed.isEmpty()) {
-                        item(key = "empty_recent") {
-                            EmptyStateCard(
-                                icon = Icons.Rounded.History,
-                                title = "Belum ada riwayat putar",
-                                subtitle = "Lagu yang diputar muncul di sini."
-                            )
-                        }
-                    } else {
-                        item(key = "recent_actions") {
-                            PlaybackActionBar(
-                                onPlayAll = { onPlaySong(recentlyPlayed.first(), recentlyPlayed) },
-                                onShuffleAll = {
-                                    val shuffled = recentlyPlayed.shuffled()
-                                    onPlaySong(shuffled.first(), shuffled)
-                                }
-                            )
-                        }
-                        items(recentlyPlayed, key = { "rec_${it.id}" }) { song ->
-                            SongRowItem(
-                                song = song,
-                                isPlaying = song.id == currentSongId,
-                                isLiked = song.id in likedIds,
-                                onClick = { onPlaySong(song, recentlyPlayed) },
-                                onToggleLike = { onToggleLike(song) },
-                                onPlayNext = { onPlayNext(song) },
-                                onAddToQueue = { onAddToQueue(song) },
-                                onAddToPlaylist = { onAddToPlaylist(song) },
-                                onOpenArtist = { id -> onOpenArtist(Artist(id = id, name = song.artist)) },
-                                onOpenAlbum = { id -> onOpenAlbum(Album(id = id, title = song.album.orEmpty(), artist = song.artist)) }
-                            )
-                        }
-                    }
+    
+                item(key = "library_bottom_spacer") {
+                    GlassBottomSpacer()
                 }
             }
-
-            item(key = "library_bottom_spacer") {
-                GlassBottomSpacer()
+        } else {
+            GlassCard(
+                shape = RoundedCornerShape(20.dp),
+                backgroundAlpha = 0.5f,
+                onClick = { showArchive = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .testTag("library_archive_entry")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(NexaColors.Primary.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Archive,
+                            contentDescription = null,
+                            tint = NexaColors.Primary,
+                            modifier = Modifier.size(25.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Archive",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = NexaColors.TextPrimary
+                        )
+                        Text(
+                            text = "Semua koleksi musik tersimpan",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NexaColors.TextSecondary
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = "Buka Archive",
+                        tint = NexaColors.TextSecondary
+                    )
+                }
             }
         }
     }
