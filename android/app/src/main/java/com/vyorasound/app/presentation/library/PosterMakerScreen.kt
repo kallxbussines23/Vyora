@@ -414,15 +414,16 @@ private fun PosterPreviewOverlay(songs: List<Song>) {
             )
         )
     ) {
+        // Four independent slots: two above and two below.
         val placements = listOf(
-            Modifier.align(Alignment.CenterStart).padding(start = 5.dp, top = 8.dp),
-            Modifier.align(Alignment.CenterEnd).padding(end = 5.dp, top = 92.dp),
-            Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 58.dp),
-            Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 160.dp)
+            Modifier.align(Alignment.TopStart).padding(start = 7.dp, top = 42.dp),
+            Modifier.align(Alignment.TopEnd).padding(end = 7.dp, top = 42.dp),
+            Modifier.align(Alignment.BottomStart).padding(start = 7.dp, bottom = 12.dp),
+            Modifier.align(Alignment.BottomEnd).padding(end = 7.dp, bottom = 12.dp)
         )
         songs.take(4).forEachIndexed { index, song ->
             Column(
-                modifier = placements[index].width(148.dp)
+                modifier = placements[index].fillMaxWidth(0.455f)
                     .graphicsLayer {
                         rotationZ = when (index) { 0 -> -5f; 1 -> 4f; 2 -> 3f; else -> -4f }
                         shadowElevation = 22f
@@ -432,7 +433,7 @@ private fun PosterPreviewOverlay(songs: List<Song>) {
                     .padding(7.dp)
             ) {
                 Box(
-                    Modifier.fillMaxWidth().height(112.dp)
+                    Modifier.fillMaxWidth().height(82.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(androidx.compose.ui.graphics.Color(0xFF303440))
                 ) {
@@ -521,17 +522,18 @@ private fun renderVyoraPoster(source: Bitmap, songs: List<Song>, panX: Float, pa
     canvas.drawText("VYORA", 58f, 92f, brandPaint)
 
     // Tall floating player cards: large artwork first, then metadata and full controls.
+    // Balanced 2x2 grid with a clear gutter; cards never collide.
     val layouts = listOf(
-        RectF(42f, 390f, 490f, 965f),
-        RectF(590f, 500f, 1038f, 1075f),
-        RectF(38f, 1010f, 486f, 1585f),
-        RectF(592f, 1060f, 1040f, 1635f)
+        RectF(48f, 270f, 510f, 790f),
+        RectF(570f, 270f, 1032f, 790f),
+        RectF(48f, 890f, 510f, 1410f),
+        RectF(570f, 890f, 1032f, 1410f)
     )
     val white = AndroidColor.WHITE
     val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = white; textSize = 31f; typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        color = white; textSize = 27f; typeface = Typeface.create("sans-serif", Typeface.BOLD)
     }
-    val artistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD0D2DA.toInt(); textSize = 23f }
+    val artistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD0D2DA.toInt(); textSize = 20f }
     val tinyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99FFFFFF.toInt(); textSize = 16f }
     val controlPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFF4F4F7.toInt(); textSize = 34f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -551,7 +553,7 @@ private fun renderVyoraPoster(source: Bitmap, songs: List<Song>, panX: Float, pa
         }
         canvas.drawRoundRect(r, 34f, 34f, borderPaint)
 
-        val art = RectF(r.left + 18f, r.top + 18f, r.right - 18f, r.top + 318f)
+        val art = RectF(r.left + 16f, r.top + 16f, r.right - 16f, r.top + 292f)
         val cover = covers[song.id]
         val artPath = android.graphics.Path().apply { addRoundRect(art, 24f, 24f, android.graphics.Path.Direction.CW) }
         canvas.save()
@@ -574,14 +576,14 @@ private fun renderVyoraPoster(source: Bitmap, songs: List<Song>, panX: Float, pa
         canvas.drawText("VYORA", art.left + 18f, art.bottom - 18f, watermark)
         canvas.restore()
 
-        val infoY = art.bottom + 45f
+        val infoY = art.bottom + 38f
         canvas.drawText("♪  VYORA", r.left + 22f, infoY, tinyPaint)
         canvas.drawText(song.title.take(25), r.left + 22f, infoY + 43f, titlePaint)
         canvas.drawText(song.artist.take(32), r.left + 22f, infoY + 76f, artistPaint)
         val heart = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xDFFFFFFF.toInt(); textSize = 43f }
         canvas.drawText("♡", r.right - 66f, infoY + 62f, heart)
 
-        val progressY = r.bottom - 112f
+        val progressY = r.bottom - 100f
         val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF; strokeWidth = 5f; strokeCap = Paint.Cap.ROUND }
         canvas.drawLine(r.left + 24f, progressY, r.right - 24f, progressY, progressPaint)
         progressPaint.color = 0xFFE8E8ED.toInt()
@@ -637,14 +639,35 @@ private suspend fun extractPersonForeground(context: android.content.Context, bi
                 val sourcePixels = IntArray(bitmap.width * bitmap.height)
                 bitmap.getPixels(sourcePixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
                 val output = IntArray(sourcePixels.size)
+
+                // Bilinear mask sampling avoids blocky nearest-neighbour edges.
+                // Smoothstep feathers the alpha transition around hair and clothing.
+                fun sampleMask(x: Float, y: Float): Float {
+                    val px = x.coerceIn(0f, (maskWidth - 1).toFloat())
+                    val py = y.coerceIn(0f, (maskHeight - 1).toFloat())
+                    val x0 = px.toInt()
+                    val y0 = py.toInt()
+                    val x1 = (x0 + 1).coerceAtMost(maskWidth - 1)
+                    val y1 = (y0 + 1).coerceAtMost(maskHeight - 1)
+                    val fx = px - x0
+                    val fy = py - y0
+                    val a = confidence.get(y0 * maskWidth + x0)
+                    val b = confidence.get(y0 * maskWidth + x1)
+                    val c = confidence.get(y1 * maskWidth + x0)
+                    val d = confidence.get(y1 * maskWidth + x1)
+                    val top = a + (b - a) * fx
+                    val bottom = c + (d - c) * fx
+                    return (top + (bottom - top) * fy).coerceIn(0f, 1f)
+                }
+
                 for (y in 0 until bitmap.height) {
-                    val my = (y.toFloat() * maskHeight / bitmap.height).toInt().coerceIn(0, maskHeight - 1)
+                    val my = (y.toFloat() * maskHeight / bitmap.height) - 0.5f
                     for (x in 0 until bitmap.width) {
-                        val mx = (x.toFloat() * maskWidth / bitmap.width).toInt().coerceIn(0, maskWidth - 1)
+                        val mx = (x.toFloat() * maskWidth / bitmap.width) - 0.5f
                         val index = y * bitmap.width + x
-                        val maskIndex = my * maskWidth + mx
-                        val score = confidence.get(maskIndex).coerceIn(0f, 1f)
-                        val alpha = (((score - 0.12f) / 0.72f).coerceIn(0f, 1f) * 255f).toInt()
+                        val score = sampleMask(mx, my)
+                        val t = ((score - 0.08f) / 0.80f).coerceIn(0f, 1f)
+                        val alpha = (t * t * (3f - 2f * t) * 255f).toInt()
                         output[index] = (sourcePixels[index] and 0x00FFFFFF) or (alpha shl 24)
                     }
                 }
