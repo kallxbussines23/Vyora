@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
@@ -26,53 +27,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vyorasound.app.domain.model.Song
-import com.vyorasound.app.network.NetworkModule
+import com.vyorasound.app.network.LyricsRepository
 
 private data class PreviewLyricLine(val timeMs: Long, val text: String)
 
 @Composable
 fun NowPlayingLyricsPreview(song: Song, positionMs: Long, onClick: () -> Unit) {
+    val songContext = LocalContext.current
     var lines by remember(song.id) { mutableStateOf<List<PreviewLyricLine>>(emptyList()) }
 
     LaunchedEffect(song.id) {
         lines = emptyList()
-        runCatching {
-            val api = NetworkModule.lrclibApiService
-            val duration = (song.durationMs / 1000L).takeIf { it > 0L }?.toInt()
-            var result = runCatching {
-                api.getLyrics(
-                    trackName = song.title,
-                    artistName = song.artist,
-                    albumName = song.album?.takeIf { it.isNotBlank() },
-                    durationSeconds = duration
-                )
-            }.getOrNull()?.takeIf { it.isSuccessful }?.body()
-
-            if (result == null || result.syncedLyrics.isNullOrBlank()) {
-                val search = api.searchLyrics((song.title + " " + song.artist).trim())
-                if (search.isSuccessful) {
-                    val candidates = search.body().orEmpty()
-                    result = candidates.firstOrNull {
-                        it.trackName.equals(song.title, ignoreCase = true) &&
-                            it.artistName.equals(song.artist, ignoreCase = true) &&
-                            !it.syncedLyrics.isNullOrBlank()
-                    } ?: candidates.firstOrNull { !it.syncedLyrics.isNullOrBlank() }
-                }
-            }
-
-            val pattern = Regex("""\[(\d{2}):(\d{2})(?:[.:](\d{1,3}))?\](.*)""")
-            lines = result?.syncedLyrics.orEmpty().lineSequence().mapNotNull { raw ->
-                val match = pattern.matchEntire(raw.trim()) ?: return@mapNotNull null
-                val minutes = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
-                val seconds = match.groupValues[2].toLongOrNull() ?: return@mapNotNull null
-                val fraction = match.groupValues[3].padEnd(3, '0').take(3).toLongOrNull() ?: 0L
-                val text = match.groupValues[4].trim()
-                if (text.isBlank()) null else PreviewLyricLine(
-                    minutes * 60_000L + seconds * 1_000L + fraction,
-                    text
-                )
-            }.sortedBy { it.timeMs }.toList()
-        }
+        val result = runCatching { LyricsRepository.getLyrics(songContext, song) }.getOrNull()
+        val pattern = Regex("""\\[(\\d{2}):(\\d{2})(?:[.:](\\d{1,3}))?\\](.*)""")
+        lines = result?.syncedLyrics.orEmpty().lineSequence().mapNotNull { raw ->
+            val match = pattern.matchEntire(raw.trim()) ?: return@mapNotNull null
+            val minutes = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
+            val seconds = match.groupValues[2].toLongOrNull() ?: return@mapNotNull null
+            val fraction = match.groupValues[3].padEnd(3, '0').take(3).toLongOrNull() ?: 0L
+            val text = match.groupValues[4].trim()
+            if (text.isBlank()) null else PreviewLyricLine(
+                minutes * 60_000L + seconds * 1_000L + fraction,
+                text
+            )
+        }.sortedBy { it.timeMs }.toList()
     }
 
     val activeIndex = lines.indexOfLast { it.timeMs <= positionMs }.coerceAtLeast(0)
