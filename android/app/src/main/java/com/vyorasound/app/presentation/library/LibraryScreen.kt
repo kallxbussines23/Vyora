@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlaylistPlay
@@ -107,10 +108,11 @@ fun LibraryScreen(
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var showArchive by rememberSaveable { mutableStateOf(false) }
+    var showPosterMaker by rememberSaveable { mutableStateOf(false) }
     var showDownloadInbox by rememberSaveable { mutableStateOf(false) }
     var newPlaylistTitle by remember { mutableStateOf("") }
 
-    if (showDownloadInbox) {
+    if (showPosterMaker) {\n        PosterMakerScreen(playlists = playlists, onBack = { showPosterMaker = false })\n        return\n    }\n\n    if (showDownloadInbox) {
         AlertDialog(
             onDismissRequest = { showDownloadInbox = false },
             containerColor = NexaColors.SurfaceHigh,
@@ -273,7 +275,20 @@ fun LibraryScreen(
                     color = NexaColors.TextPrimary
                 )
             }
-            if (!showArchive) {
+            if (showArchive) {
+                IconButton(
+                    onClick = { showPosterMaker = true },
+                    modifier = Modifier.size(48.dp).clip(CircleShape)
+                        .background(NexaColors.GlassStrong)
+                        .testTag("archive_poster_button")
+                ) {
+                    Icon(
+                        Icons.Rounded.Image,
+                        contentDescription = "Buat poster musik",
+                        tint = NexaColors.Primary
+                    )
+                }
+            } else {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
