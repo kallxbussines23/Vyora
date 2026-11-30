@@ -764,6 +764,11 @@ fun PosterMakerScreen(
                             placeholder = { Text("Contoh: orang yang memegang handphone") },
                             label = { Text("Prompt objek") }
                         )
+                        Text(
+                            "Istilah Bahasa Indonesia umum diterjemahkan secara lokal sebelum pencarian objek. Deskripsi khusus paling akurat dalam Bahasa Inggris.",
+                            color = NexaColors.TextSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 enabled = !isDownloadingModel && !isSegmenting,

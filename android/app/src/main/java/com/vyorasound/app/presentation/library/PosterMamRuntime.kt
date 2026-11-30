@@ -161,7 +161,8 @@ internal class PosterMamTextPromptRuntime(private val modelDirectory: File) : Au
     fun extractForeground(source: Bitmap, prompt: String): Bitmap {
         check(!closed) { "Runtime MAM sudah ditutup" }
         require(prompt.isNotBlank()) { "Masukkan prompt objek terlebih dahulu" }
-        val tokenIds = tokenize(prompt.trim().take(350))
+        val modelPrompt = translatePromptToEnglish(prompt.trim().take(350))
+        val tokenIds = tokenize(modelPrompt)
         val box = detectTargetBox(source, tokenIds)
         val prepared = prepareSamImage(source)
         val inputImage = floatTensor(prepared.tensor, longArrayOf(1, 3, 1024, 1024))
@@ -308,6 +309,82 @@ internal class PosterMamTextPromptRuntime(private val modelDirectory: File) : Au
             typeTensor.close()
             attentionTensor.close()
         }
+    }
+
+    private fun translatePromptToEnglish(prompt: String): String {
+        val words = mapOf(
+            "orang" to "person",
+            "manusia" to "person",
+            "seseorang" to "person",
+            "pria" to "man",
+            "cowok" to "man",
+            "laki" to "man",
+            "wanita" to "woman",
+            "perempuan" to "woman",
+            "cewek" to "woman",
+            "anak" to "child",
+            "bayi" to "baby",
+            "memegang" to "holding",
+            "pegang" to "holding",
+            "menggenggam" to "holding",
+            "membawa" to "carrying",
+            "membuat" to "making",
+            "memakai" to "wearing",
+            "mengenakan" to "wearing",
+            "berdiri" to "standing",
+            "duduk" to "sitting",
+            "berjalan" to "walking",
+            "berlari" to "running",
+            "bermain" to "playing",
+            "membaca" to "reading",
+            "menulis" to "writing",
+            "minum" to "drinking",
+            "makan" to "eating",
+            "tidur" to "sleeping",
+            "handphone" to "cell phone",
+            "ponsel" to "phone",
+            "hp" to "phone",
+            "telepon" to "phone",
+            "kucing" to "cat",
+            "anjing" to "dog",
+            "burung" to "bird",
+            "mobil" to "car",
+            "motor" to "motorcycle",
+            "sepeda" to "bicycle",
+            "tas" to "bag",
+            "topi" to "hat",
+            "baju" to "shirt",
+            "jaket" to "jacket",
+            "celana" to "pants",
+            "sepatu" to "shoes",
+            "botol" to "bottle",
+            "gelas" to "glass",
+            "meja" to "table",
+            "kursi" to "chair",
+            "pohon" to "tree",
+            "bunga" to "flower",
+            "bola" to "ball",
+            "laptop" to "laptop",
+            "kamera" to "camera",
+            "jam" to "watch",
+            "kacamata" to "glasses",
+            "payung" to "umbrella",
+            "helm" to "helmet",
+            "makanan" to "food",
+            "buah" to "fruit",
+            "sayur" to "vegetable",
+            "yang" to "",
+            "sedang" to "",
+            "sebuah" to "",
+            "seekor" to "",
+            "seorang" to ""
+        )
+        val normalized = Normalizer.normalize(prompt.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+        val tokens = Regex("[\\p{L}\\p{N}]+").findAll(normalized).map { it.value }
+        return tokens.mapNotNull { token ->
+            (words[token] ?: token).takeIf { it.isNotBlank() }
+        }.joinToString(" ").ifBlank { prompt }
     }
 
     private fun tokenize(prompt: String): LongArray {
