@@ -1,5 +1,11 @@
 package com.vyorasound.app.presentation.player
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,13 +74,21 @@ fun NowPlayingLyricsPreview(song: Song, positionMs: Long, onClick: () -> Unit) {
                 letterSpacing = 3.sp
             )
         } else {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
+            AnimatedContent(
+                targetState = activeIndex,
+                transitionSpec = {
+                    (slideInVertically { height -> height / 3 } + fadeIn()) togetherWith
+                        (slideOutVertically { height -> -height / 3 } + fadeOut())
+                },
+                label = "lyrics_line_slide"
+            ) { currentIndex ->
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
                 (-1..1).forEach { offset ->
-                    val index = activeIndex + offset
+                    val index = currentIndex + offset
                     val active = offset == 0
                     val line = lines.getOrNull(index)
                     if (line != null) {
@@ -102,7 +116,7 @@ fun NowPlayingLyricsPreview(song: Song, positionMs: Long, onClick: () -> Unit) {
                                     Brush.linearGradient(listOf(Color(0xFF777777), Color(0xFFB0B0B0)))
                                 },
                                 fontFamily = FontFamily.SansSerif,
-                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                fontWeight = if (active) FontWeight.Black else FontWeight.Bold,
                                 fontSize = if (active) 19.sp else 14.sp,
                                 letterSpacing = if (active) 0.15.sp else 0.sp,
                                 textAlign = TextAlign.Center
@@ -111,6 +125,7 @@ fun NowPlayingLyricsPreview(song: Song, positionMs: Long, onClick: () -> Unit) {
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
                 }
             }
         }
