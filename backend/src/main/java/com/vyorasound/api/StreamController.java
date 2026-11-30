@@ -47,7 +47,7 @@ public class StreamController {
         StreamResponse payload = new StreamResponse(
                 videoId,
                 selected.getContent(),
-                selected.getMediaFormat().getName(),
+                selected.getFormat() == null ? "unknown" : selected.getFormat().getName(),
                 selected.getBitrate(),
                 extractor.getName(),
                 extractor.getUploaderName(),
