@@ -171,7 +171,7 @@ internal object PosterObjectSegmenter {
         raw.forEach { value ->
             if (value.isFinite()) {
                 low = min(low, value)
-                high = max(high, value)
+                high = maxOf(high, value)
             }
         }
         if (!low.isFinite() || !high.isFinite() || high - low < 0.00001f) {
@@ -222,5 +222,3 @@ internal object PosterObjectSegmenter {
         }
     }
 }
-
-    }
