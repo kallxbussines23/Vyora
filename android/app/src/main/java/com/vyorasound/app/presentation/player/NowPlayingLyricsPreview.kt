@@ -1,5 +1,6 @@
 package com.vyorasound.app.presentation.player
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,7 +78,7 @@ fun NowPlayingLyricsPreview(song: Song, positionMs: Long, onClick: () -> Unit) {
     val activeIndex = lines.indexOfLast { it.timeMs <= positionMs }.coerceAtLeast(0)
 
     Box(
-        modifier = Modifier.fillMaxWidth().height(112.dp),
+        modifier = Modifier.fillMaxWidth().height(112.dp).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         if (lines.isEmpty()) {
