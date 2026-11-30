@@ -4,6 +4,7 @@ import android.app.Service
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.IBinder
 import android.view.Gravity
@@ -15,39 +16,35 @@ import android.widget.TextView
 import com.vyorasound.app.VyoraApplication
 import com.vyorasound.app.domain.model.Song
 import com.vyorasound.app.network.LyricsRepository
-import com.vyorasound.app.network.NetworkModule
 import androidx.palette.graphics.Palette
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URL
 import kotlin.math.max
 
 /**
- * Lightweight, system-wide Vyora playback island.
- * Playback remains owned by MediaSession/PlaybackService; this service only mirrors its state.
+ * System-wide Vyora island. Playback remains owned by MediaSession/PlaybackService.
+ * This overlay only presents artwork and synchronized lyrics.
  */
 class DynamicIslandService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var windowManager: WindowManager? = null
     private var island: LinearLayout? = null
-    private var expanded = false
     private var songId: String? = null
     private var accent = Color.rgb(132, 91, 220)
     private var lyricsLines: List<Pair<Long, String>> = emptyList()
     private var currentLyrics = ""
+    private var lyricsVisible = true
     private lateinit var artwork: ImageView
     private lateinit var title: TextView
     private lateinit var artist: TextView
     private lateinit var lyric: TextView
-    private lateinit var controls: LinearLayout
-    private lateinit var playPause: TextView
+    private lateinit var visibilityButton: TextView
     private lateinit var root: LinearLayout
 
     override fun onCreate() {
@@ -64,119 +61,138 @@ class DynamicIslandService : Service() {
                 }
                 if (songId != song.id) {
                     songId = song.id
+                    currentLyrics = ""
+                    artwork.setImageDrawable(null)
                     loadArtwork(song)
                     loadLyrics(song)
                 }
                 title.text = song.title
                 artist.text = song.artist
-                playPause.text = if (state.isPlaying) "Ⅱ" else "▶"
                 updateLyrics(state.positionMs)
-                if (island?.parent == null && android.provider.Settings.canDrawOverlays(this@DynamicIslandService)) {
-                    showIsland()
-                }
+                if (island?.parent == null &&
+                    android.provider.Settings.canDrawOverlays(this@DynamicIslandService)
+                ) showIsland()
             }
         }
     }
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
     private fun buildIsland() {
-        val density = resources.displayMetrics.density
-        fun dp(value: Int) = (value * density).toInt()
         root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(12), dp(9), dp(12), dp(9))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(19, 18, 24), Color.rgb(8, 8, 11))
-            ).apply { cornerRadius = dp(30).toFloat(); setStroke(dp(1), 0x44FFFFFF) }
-            elevation = dp(12).toFloat()
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(6), dp(13), dp(6))
+            background = islandBackground()
+            elevation = dp(18).toFloat()
         }
-        val top = LinearLayout(this).apply {
+
+        artwork = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply {
+                cornerRadius = dp(19).toFloat()
+                setColor(0xFF292532.toInt())
+            }
+            clipToOutline = true
+            contentDescription = "Cover lagu"
+        }
+        root.addView(artwork, LinearLayout.LayoutParams(dp(104), dp(104)))
+
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(15), dp(3), 0, dp(3))
+        }
+
+        val heading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        artwork = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(0xFF34313D.toInt()) }
-            clipToOutline = true
-        }
-        top.addView(artwork, LinearLayout.LayoutParams(dp(34), dp(34)))
-        val labels = LinearLayout(this).apply {
+        val trackInfo = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), 0, dp(8), 0)
+            gravity = Gravity.CENTER_VERTICAL
         }
         title = TextView(this).apply {
-            setTextColor(Color.WHITE); textSize = 12f; setTypeface(android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL))
-            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(0xFFF8F5FF.toInt())
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }
         artist = TextView(this).apply {
-            setTextColor(0xFFB9B4C5.toInt()); textSize = 10f; maxLines = 1
+            setTextColor(0xFFC8C0D5.toInt())
+            textSize = 10f
+            typeface = Typeface.DEFAULT
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }
-        labels.addView(title)
-        labels.addView(artist)
-        top.addView(labels, LinearLayout.LayoutParams(0, dp(38), 1f))
-        val equalizer = TextView(this).apply {
-            text = "▂▅▃▇"; textSize = 12f; setTextColor(0xFFCEB9FF.toInt())
+        trackInfo.addView(title)
+        trackInfo.addView(artist)
+        heading.addView(trackInfo, LinearLayout.LayoutParams(0, -2, 1f))
+
+        visibilityButton = TextView(this).apply {
+            text = "◉"
+            textSize = 21f
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFFE9DFFF.toInt())
+            contentDescription = "Sembunyikan atau tampilkan lirik"
+            setPadding(dp(8), dp(2), dp(2), dp(2))
+            setOnClickListener {
+                lyricsVisible = !lyricsVisible
+                lyric.visibility = if (lyricsVisible && lyricsLines.isNotEmpty()) View.VISIBLE else View.INVISIBLE
+                text = if (lyricsVisible) "◉" else "⊘"
+                contentDescription = if (lyricsVisible) "Sembunyikan lirik" else "Tampilkan lirik"
+            }
         }
-        top.addView(equalizer)
-        root.addView(top, LinearLayout.LayoutParams(-1, dp(38)))
+        heading.addView(visibilityButton, LinearLayout.LayoutParams(dp(36), dp(36)))
+        details.addView(heading, LinearLayout.LayoutParams(-1, dp(34)))
 
         lyric = TextView(this).apply {
-            setTextColor(Color.WHITE); textSize = 11f
-            setTypeface(android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL))
-            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(Color.WHITE)
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            visibility = View.GONE
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+            maxLines = 3
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            includeFontPadding = false
+            alpha = 1f
         }
-        root.addView(lyric, LinearLayout.LayoutParams(-1, dp(25)).apply { topMargin = dp(5) })
-
-        controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            visibility = View.GONE
-        }
-        val previous = controlButton("‹") { (application as VyoraApplication).container.playerController.skipToPrevious() }
-        playPause = controlButton("Ⅱ") { (application as VyoraApplication).container.playerController.togglePlayPause() }
-        val next = controlButton("›") { (application as VyoraApplication).container.playerController.skipToNext() }
-        controls.addView(previous, LinearLayout.LayoutParams(dp(52), dp(34)))
-        controls.addView(playPause, LinearLayout.LayoutParams(dp(52), dp(34)))
-        controls.addView(next, LinearLayout.LayoutParams(dp(52), dp(34)))
-        root.addView(controls, LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(3) })
-
-        root.setOnClickListener { setExpanded(!expanded) }
-        root.setOnLongClickListener { setExpanded(!expanded); true }
+        details.addView(
+            lyric,
+            LinearLayout.LayoutParams(-1, 0, 1f).apply {
+                topMargin = dp(5)
+            }
+        )
+        root.addView(details, LinearLayout.LayoutParams(0, dp(104), 1f))
     }
 
-    private fun controlButton(label: String, action: () -> Unit): TextView =
-        TextView(this).apply {
-            text = label; textSize = 19f; gravity = Gravity.CENTER
-            setTextColor(Color.WHITE); setTypeface(android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL))
-            setOnClickListener { action() }
-        }
-
-    private fun setExpanded(value: Boolean) {
-        expanded = value
-        controls.visibility = if (expanded) View.VISIBLE else View.GONE
-        lyric.visibility = if (expanded && lyricsLines.isNotEmpty()) View.VISIBLE else View.GONE
-        val params = island?.layoutParams as? WindowManager.LayoutParams ?: return
-        params.width = if (expanded) (resources.displayMetrics.widthPixels * 0.88f).toInt() else (resources.displayMetrics.widthPixels * 0.56f).toInt()
-        params.height = WindowManager.LayoutParams.WRAP_CONTENT
-        runCatching { windowManager?.updateViewLayout(island, params) }
+    private fun islandBackground() = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        intArrayOf(darken(accent, 0.58f), Color.rgb(10, 9, 14), Color.rgb(6, 6, 9))
+    ).apply {
+        cornerRadius = dp(25).toFloat()
+        setStroke(dp(1), 0x66FFFFFF)
     }
 
     private fun showIsland() {
         val view = island ?: root.also { island = it }
-        val type = if (android.os.Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else WindowManager.LayoutParams.TYPE_PHONE
+        val type = if (android.os.Build.VERSION.SDK_INT >= 26) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
         val params = WindowManager.LayoutParams(
-            (resources.displayMetrics.widthPixels * 0.56f).toInt(),
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            (resources.displayMetrics.widthPixels * 0.94f).toInt(),
+            dp(116),
             type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             android.graphics.PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = (resources.displayMetrics.density * 7).toInt()
+            y = dp(7)
         }
         runCatching { windowManager?.addView(view, params) }
     }
@@ -189,7 +205,10 @@ class DynamicIslandService : Service() {
     private fun loadArtwork(song: Song) {
         serviceScope.launch(Dispatchers.IO) {
             val bitmap = runCatching {
-                URL(song.thumbnailUrl).openStream().use { BitmapFactory.decodeStream(it) }
+                URL(song.thumbnailUrl).openConnection().apply {
+                    connectTimeout = 5_000
+                    readTimeout = 5_000
+                }.getInputStream().use { BitmapFactory.decodeStream(it) }
             }.getOrNull()
             if (bitmap != null) {
                 val swatch = runCatching {
@@ -198,16 +217,10 @@ class DynamicIslandService : Service() {
                         ?: palette.mutedSwatch?.rgb ?: palette.dominantSwatch?.rgb
                 }.getOrNull()
                 withContext(Dispatchers.Main) {
+                    if (songId != song.id) return@withContext
                     artwork.setImageBitmap(bitmap)
                     accent = swatch ?: Color.rgb(132, 91, 220)
-                    root.background = GradientDrawable(
-                        GradientDrawable.Orientation.TL_BR,
-                        intArrayOf(darken(accent, 0.52f), Color.rgb(8, 8, 11))
-                    ).apply {
-                        cornerRadius = 30f * resources.displayMetrics.density
-                        setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), 0x55FFFFFF)
-                    }
-                    lyric.setTextColor(Color.WHITE)
+                    root.background = islandBackground()
                 }
             }
         }
@@ -221,7 +234,10 @@ class DynamicIslandService : Service() {
 
     private fun loadLyrics(song: Song) {
         serviceScope.launch {
-            val result = runCatching { LyricsRepository.getLyrics(this@DynamicIslandService, song) }.getOrNull()
+            val result = runCatching {
+                LyricsRepository.getLyrics(this@DynamicIslandService, song)
+            }.getOrNull()
+            if (songId != song.id) return@launch
             val synced = result?.syncedLyrics.orEmpty()
             val regex = Regex("""\[(\d{2}):(\d{2})(?:[.:](\d{1,3}))?\](.*)""")
             lyricsLines = synced.lineSequence().mapNotNull { raw ->
@@ -232,24 +248,36 @@ class DynamicIslandService : Service() {
                 val text = match.groupValues[4].trim()
                 if (text.isBlank()) null else (mins * 60_000L + secs * 1_000L + ms) to text
             }.sortedBy { it.first }.toList()
+
             if (lyricsLines.isEmpty()) {
-                val plain = result?.plainLyrics.orEmpty().lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
+                val plain = result?.plainLyrics.orEmpty().lineSequence()
+                    .firstOrNull { it.isNotBlank() }.orEmpty()
                 lyricsLines = if (plain.isBlank()) emptyList() else listOf(0L to plain)
             }
-            lyric.visibility = if (expanded && lyricsLines.isNotEmpty()) View.VISIBLE else View.GONE
+            lyric.visibility = if (lyricsVisible && lyricsLines.isNotEmpty()) View.VISIBLE else View.INVISIBLE
+            if (lyricsLines.isEmpty()) lyric.text = "Lirik tidak tersedia"
         }
     }
 
     private fun updateLyrics(positionMs: Long) {
         val line = lyricsLines.lastOrNull { it.first <= positionMs }?.second
             ?: lyricsLines.firstOrNull()?.second.orEmpty()
-        if (line != currentLyrics) {
+        if (line.isNotBlank() && line != currentLyrics) {
             currentLyrics = line
             lyric.animate().cancel()
-            lyric.animate().translationY(5f).alpha(0f).setDuration(90).withEndAction {
-                lyric.text = line
-                lyric.animate().translationY(0f).alpha(1f).setDuration(160).start()
-            }.start()
+            lyric.animate()
+                .translationY(dp(7).toFloat())
+                .alpha(0f)
+                .setDuration(110)
+                .withEndAction {
+                    lyric.text = line
+                    lyric.animate()
+                        .translationY(0f)
+                        .alpha(1f)
+                        .setDuration(210)
+                        .start()
+                }
+                .start()
         }
     }
 
