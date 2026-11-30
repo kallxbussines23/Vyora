@@ -19,6 +19,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Modifier
@@ -507,35 +510,43 @@ private fun VyoraIntroOverlay(revealName: Boolean) {
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Canvas(modifier = Modifier.size(164.dp, 142.dp)) {
-                val accent = Color(0xFFFFC94A)
-                val stroke = size.width * 0.105f
-                val left = androidx.compose.ui.geometry.Offset(size.width * 0.13f, size.height * 0.12f)
-                val peak = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.88f)
-                val right = androidx.compose.ui.geometry.Offset(size.width * 0.87f, size.height * 0.12f)
-                drawLine(accent, left, peak, strokeWidth = stroke, cap = StrokeCap.Round)
-                drawLine(accent, peak, right, strokeWidth = stroke, cap = StrokeCap.Round)
-
-                // A moving audio waveform travels through the open center of the V.
-                val centerY = size.height * (0.49f + 0.035f * kotlin.math.sin(phase * Math.PI * 2).toFloat())
-                val barCount =  nineBars
-                val gap = size.width * 0.018f
-                val barWidth = size.width * 0.026f
-                val total = barCount * barWidth + (barCount - 1) * gap
-                val startX = (size.width - total) / 2f
-                for (index in 0 until barCount) {
-                    val travel = (phase * (barCount + 2) + index) % (barCount + 2)
-                    val envelope = kotlin.math.max(0.16f, 1f - kotlin.math.abs(travel - (barCount + 1) / 2f) / ((barCount + 1) / 2f))
-                    val pulse = 0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin((phase * 6.283f) + index * 0.82f))
-                    val height = size.height * 0.23f * envelope * pulse
-                    val x = startX + index * (barWidth + gap)
-                    drawLine(
-                        color = accent,
-                        start = androidx.compose.ui.geometry.Offset(x, centerY - height / 2f),
-                        end = androidx.compose.ui.geometry.Offset(x, centerY + height / 2f),
-                        strokeWidth = barWidth,
-                        cap = StrokeCap.Round
-                    )
+            Box(
+                modifier = Modifier.size(164.dp, 142.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = com.vyorasound.app.R.drawable.img_vyora_icon),
+                    contentDescription = "Ikon aplikasi Vyora",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val accent = Color(0xFFFFC94A)
+                    val centerY = size.height * (0.53f + 0.025f * kotlin.math.sin(phase * Math.PI * 2).toFloat())
+                    val barCount = nineBars
+                    val gap = size.width * 0.018f
+                    val barWidth = size.width * 0.026f
+                    val total = barCount * barWidth + (barCount - 1) * gap
+                    val startX = (size.width - total) / 2f
+                    for (index in 0 until barCount) {
+                        val travel = (phase * (barCount + 2) + index) % (barCount + 2)
+                        val envelope = kotlin.math.max(
+                            0.16f,
+                            1f - kotlin.math.abs(travel - (barCount + 1) / 2f) / ((barCount + 1) / 2f)
+                        )
+                        val pulse = 0.35f + 0.65f * kotlin.math.abs(
+                            kotlin.math.sin((phase * 6.283f) + index * 0.82f)
+                        )
+                        val height = size.height * 0.16f * envelope * pulse
+                        val x = startX + index * (barWidth + gap)
+                        drawLine(
+                            color = accent,
+                            start = androidx.compose.ui.geometry.Offset(x, centerY - height / 2f),
+                            end = androidx.compose.ui.geometry.Offset(x, centerY + height / 2f),
+                            strokeWidth = barWidth,
+                            cap = StrokeCap.Round
+                        )
+                    }
                 }
             }
             Spacer(Modifier.padding(top = 18.dp))
