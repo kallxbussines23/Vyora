@@ -2,6 +2,7 @@ package com.vyorasound.app.presentation.library
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.content.Intent
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Color as AndroidColor
 import android.graphics.Paint
@@ -214,6 +215,8 @@ fun PosterMakerScreen(
     var isLoadingCovers by remember { mutableStateOf(false) }
     var isSegmenting by remember { mutableStateOf(false) }
     var modelDownloadProgress by remember { mutableStateOf<PosterModelDownloadProgress?>(null) }
+    var ppModelDownloaded by remember { mutableStateOf(PosterObjectSegmenter.isModelDownloaded(context)) }
+    var isDownloadingModel by remember { mutableStateOf(false) }
     var selectedPlaylist by remember { mutableStateOf<Playlist?>(null) }
     val selectedSongs = remember { mutableStateListOf<Song>() }
     val frontSongIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
@@ -247,27 +250,23 @@ fun PosterMakerScreen(
             photoError = if (decoded == null) "Foto tidak bisa dibaca. Coba pilih JPG atau PNG lain." else null
             isLoadingPhoto = false
             if (decoded != null) {
-                isSegmenting = true
-                try {
-                    modelDownloadProgress = null
-                    val portraitCutout = PosterObjectSegmenter.extractForeground(context, decoded) { progress ->
-                        scope.launch(Dispatchers.Main.immediate) {
-                            modelDownloadProgress = progress
+                if (ppModelDownloaded || PosterObjectSegmenter.isModelDownloaded(context)) {
+                    ppModelDownloaded = true
+                    isSegmenting = true
+                    try {
+                        val portraitCutout = PosterObjectSegmenter.extractForeground(context, decoded)
+                        if (portraitCutout != null) {
+                            foreground = portraitCutout
+                            segmentationMessage = "PP-MattingV1 berhasil membuat alpha matte manusia."
+                        } else {
+                            segmentationMessage = "PP-MattingV1 gagal memproses foto ini. Coba foto lain atau koreksi dengan kuas."
                         }
+                    } finally {
+                        isSegmenting = false
+                        foregroundRevision++
                     }
-                    if (portraitCutout != null) {
-                        foreground = portraitCutout
-                        segmentationMessage = "PP-MattingV1 berhasil membuat alpha matte manusia."
-                    } else {
-                        foreground = Bitmap.createBitmap(
-                            decoded.width, decoded.height, Bitmap.Config.ARGB_8888
-                        )
-                        segmentationMessage = "PP-MattingV1 gagal memproses foto ini. Coba foto manusia yang terlihat jelas atau koreksi dengan kuas."
-                    }
-                } finally {
-                    isSegmenting = false
-                    modelDownloadProgress = null
-                    foregroundRevision++
+                } else {
+                    segmentationMessage = "Model belum diunduh. Pilih PP-MattingV1 di bagian Model AI lalu tekan Unduh."
                 }
             }
             panX = 0f
@@ -491,6 +490,119 @@ fun PosterMakerScreen(
             }
 
             item {
+                Text("Model AI pemotongan", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Pilih model secara terpisah. Model lain tidak akan ikut diunduh otomatis.",
+                    color = NexaColors.TextSecondary,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Spacer(Modifier.height(6.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .background(NexaColors.SurfaceHigh).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("PP-MattingV1", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (ppModelDownloaded) "Sudah diunduh · 98,3 MB · berjalan lokal"
+                                else "Belum diunduh · 98,3 MB · berjalan lokal",
+                                color = NexaColors.TextSecondary,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Button(
+                            enabled = !isDownloadingModel && !isSegmenting,
+                            onClick = {
+                                if (ppModelDownloaded) {
+                                    segmentationMessage = "PP-MattingV1 dipilih sebagai model pemotongan."
+                                } else {
+                                    scope.launch {
+                                        isDownloadingModel = true
+                                        modelDownloadProgress = null
+                                        val success = PosterObjectSegmenter.downloadModel(context) { progress ->
+                                            scope.launch(Dispatchers.Main.immediate) {
+                                                modelDownloadProgress = progress
+                                            }
+                                        }
+                                        ppModelDownloaded = success || PosterObjectSegmenter.isModelDownloaded(context)
+                                        if (ppModelDownloaded) {
+                                            segmentationMessage = "PP-MattingV1 siap digunakan. Model lain tetap tersimpan dan tidak dihapus."
+                                            val currentPhoto = photo
+                                            if (currentPhoto != null) {
+                                                isSegmenting = true
+                                                val cutout = PosterObjectSegmenter.extractForeground(context, currentPhoto)
+                                                if (cutout != null) foreground = cutout
+                                                segmentationMessage = if (cutout != null) {
+                                                    "PP-MattingV1 selesai memotong objek."
+                                                } else {
+                                                    "Model sudah terunduh, tetapi pemrosesan foto gagal. Kuas manual tetap tersedia."
+                                                }
+                                                isSegmenting = false
+                                                foregroundRevision++
+                                            }
+                                        } else {
+                                            segmentationMessage = "Unduhan PP-MattingV1 gagal. File model yang sudah ada tidak dihapus."
+                                        }
+                                        isDownloadingModel = false
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (ppModelDownloaded) NexaColors.Surface else NexaColors.Primary
+                            )
+                        ) {
+                            Text(
+                                when {
+                                    isDownloadingModel -> "Mengunduh…"
+                                    ppModelDownloaded -> "Pilih"
+                                    else -> "Unduh"
+                                }
+                            )
+                        }
+                    }
+                    androidx.compose.material3.HorizontalDivider(color = NexaColors.Surface)
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("BRIA RMBG 2.0", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Varian ONNX tersedia, tetapi akses bobot resminya dibatasi dan lisensinya non-komersial. Belum dapat diunduh langsung dari aplikasi.",
+                            color = NexaColors.TextSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Button(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://huggingface.co/briaai/RMBG-2.0"))
+                                    )
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = NexaColors.Surface)
+                        ) { Text("Lihat akses & lisensi") }
+                    }
+                    androidx.compose.material3.HorizontalDivider(color = NexaColors.Surface)
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("SAM 2.1 Hiera Large", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Checkpoint resmi berupa PyTorch. Belum tersedia sebagai paket runtime Android Vyora, jadi unduhan mentah belum akan bisa dijalankan.",
+                            color = NexaColors.TextSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    androidx.compose.material3.HorizontalDivider(color = NexaColors.Surface)
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("SAM 3.1", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Butuh pipeline PyTorch/CUDA atau hasil konversi edge khusus. Belum tersedia sebagai runtime Android Vyora.",
+                            color = NexaColors.TextSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+
+            item {
                 Text("2. Pilih playlist", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 if (playlists.isEmpty()) {
@@ -645,6 +757,7 @@ fun PosterMakerScreen(
                                     }
                                 }
                             },
+                            enabled = ppModelDownloaded && !isSegmenting,
                             colors = ButtonDefaults.buttonColors(containerColor = NexaColors.SurfaceHigh)
                         ) { Text("Ulangi AI") }
                     }
@@ -679,7 +792,7 @@ fun PosterMakerScreen(
                                 }
                             }
                         },
-                        enabled = !isSegmenting,
+                        enabled = !isSegmenting && ppModelDownloaded,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = NexaColors.Primary)
                     ) {

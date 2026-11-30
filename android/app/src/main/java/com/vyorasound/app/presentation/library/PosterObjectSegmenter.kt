@@ -53,6 +53,29 @@ internal object PosterObjectSegmenter {
     private const val MODEL_SHA256 =
         "24639937f579f1cc06d3b1206c5305f8bb93db6951de30da475f880d72e0a4f4"
 
+    fun isModelDownloaded(context: Context): Boolean {
+        val directory = File(context.applicationContext.filesDir, "poster-models")
+        val candidates = directory.listFiles()
+            ?.filter { it.isFile && it.name.startsWith("ppmatting_v1") && it.name.endsWith(".onnx") }
+            .orEmpty()
+        return candidates.any { candidate ->
+            isVerifiedCache(candidate, File(candidate.parentFile, candidate.name + ".verified"))
+        }
+    }
+
+    suspend fun downloadModel(
+        context: Context,
+        onDownloadProgress: (PosterModelDownloadProgress) -> Unit = {}
+    ): Boolean = try {
+        withContext(Dispatchers.IO) {
+            ensureModel(context.applicationContext, onDownloadProgress)
+        }
+        true
+    } catch (error: Exception) {
+        Log.e(TAG, "Unduhan PP-MattingV1 gagal", error)
+        false
+    }
+
     suspend fun extractForeground(
         context: Context,
         bitmap: Bitmap,
@@ -138,14 +161,28 @@ internal object PosterObjectSegmenter {
             throw IllegalStateException("Tidak bisa membuat folder model poster")
         }
 
-        val model = File(directory, MODEL_FILE_NAME)
-        val marker = File(directory, MODEL_FILE_NAME + ".verified")
-        if (isVerifiedCache(model, marker)) return model
-        model.delete()
-        marker.delete()
+        // Reuse any verified PP-MattingV1 version already on this device.
+        // Never remove or overwrite an existing model file: an invalid/old cache is
+        // left untouched and a fresh version is stored under a new filename.
+        val existingModels = directory.listFiles()
+            ?.filter { it.isFile && it.name.startsWith("ppmatting_v1") && it.name.endsWith(".onnx") }
+            .orEmpty()
+        existingModels.forEach { candidate ->
+            val candidateMarker = File(candidate.parentFile, candidate.name + ".verified")
+            if (isVerifiedCache(candidate, candidateMarker)) return candidate
+        }
 
-        val temporary = File(directory, MODEL_FILE_NAME + ".part")
-        val markerTemporary = File(directory, MODEL_FILE_NAME + ".verified.part")
+        var version = 1
+        var model = File(directory, MODEL_FILE_NAME)
+        var marker = File(directory, MODEL_FILE_NAME + ".verified")
+        while (model.exists() || marker.exists()) {
+            version++
+            model = File(directory, "ppmatting_v1-v$version.onnx")
+            marker = File(directory, model.name + ".verified")
+        }
+
+        val temporary = File(directory, model.name + ".part")
+        val markerTemporary = File(directory, model.name + ".verified.part")
         temporary.delete()
         markerTemporary.delete()
 
@@ -295,7 +332,7 @@ internal object PosterObjectSegmenter {
 
         val shortSide = min(originalWidth, originalHeight)
         val scale = if (shortSide > maxShortSide) {
-            maxShortSide.toFloat() / shortSide.toFloat
+            maxShortSide.toFloat() / shortSide.toFloat()
         } else {
             1f
         }
@@ -386,12 +423,7 @@ internal object PosterObjectSegmenter {
 
         val foreground = applyMatte(source, matte, prepared.width, prepared.height)
 
-        // Remove the previous model only after PP-MattingV1 completes a successful inference.
-        val modelDirectory = model.parentFile
-        File(modelDirectory, "birefnet-lite-matting-768-fp16.onnx").delete()
-        File(modelDirectory, "birefnet-lite-matting-768-fp16.onnx.sha256").delete()
-        File(modelDirectory, "modnet-fp16.onnx").delete()
-        File(modelDirectory, "u2netp.onnx").delete()
+        // Keep every other downloaded model untouched.
         return foreground
     }
 
