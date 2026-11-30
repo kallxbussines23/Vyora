@@ -3,6 +3,7 @@ package com.vyorasound.app.player
 import android.content.Context
 import com.vyorasound.app.domain.model.Song
 import com.vyorasound.app.network.NetworkModule
+import com.vyorasound.app.network.LyricsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -94,6 +95,10 @@ class OfflineMusicStore(context: Context) {
                     ?.filter { it.name.startsWith(key) && it != temporary }
                     ?.forEach { it.delete() }
                 check(temporary.renameTo(destination)) { "Gagal menyimpan file ke penyimpanan Vyora." }
+
+                // Save lyrics into the same persistent cache used by Now Playing.
+                // Lyrics lookup is best-effort: an LRCLIB outage must not fail the audio download.
+                runCatching { LyricsRepository.getLyrics(appContext, song) }
 
                 preferences.edit()
                     .putString("song_" + key, songAdapter.toJson(song))
