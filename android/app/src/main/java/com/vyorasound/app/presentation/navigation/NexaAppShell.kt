@@ -501,7 +501,7 @@ private fun VyoraIntroOverlay() {
             android.widget.ImageView(context).apply {
                 // Keep the complete intro frame visible on portrait screens without zooming or cropping.
                 scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                setBackgroundColor(android.graphics.Color.BLACK)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     val source = android.graphics.ImageDecoder.createSource(context.resources, com.vyorasound.app.R.drawable.vyora_intro)
                     val drawable = android.graphics.ImageDecoder.decodeDrawable(source)
