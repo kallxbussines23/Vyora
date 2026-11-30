@@ -14,6 +14,12 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,8 +33,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -103,6 +115,15 @@ fun NexaAppShell(container: AppContainer) {
     var songForPlaylistSheet by remember { mutableStateOf<Song?>(null) }
     var showYouTubeSignIn by remember { mutableStateOf(false) }
     var showYouTubeDisconnectConfirm by remember { mutableStateOf(false) }
+    var showVyoraIntro by remember { mutableStateOf(true) }
+    var revealVyoraName by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(850)
+        revealVyoraName = true
+        kotlinx.coroutines.delay(1250)
+        showVyoraIntro = false
+    }
 
     // Request notification permission on Android 13+ for foreground playback media controls
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -349,6 +370,14 @@ fun NexaAppShell(container: AppContainer) {
                 )
             }
 
+            AnimatedVisibility(
+                visible = showVyoraIntro,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(260))
+            ) {
+                VyoraIntroOverlay(revealName = revealVyoraName)
+            }
+
             // Full-Screen Now Playing Overlay
             AnimatedVisibility(
                 visible = nowPlayingOpen,
@@ -447,3 +476,81 @@ fun NexaAppShell(container: AppContainer) {
         }
     }
 }
+
+
+@Composable
+private fun VyoraIntroOverlay(revealName: Boolean) {
+    val transition = rememberInfiniteTransition(label = "vyora_wave")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1050, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "wave_phase"
+    )
+    val nameOffset by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (revealName) 0f else 22f,
+        animationSpec = tween(620, easing = FastOutSlowInEasing),
+        label = "name_slide"
+    )
+    val nameAlpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (revealName) 1f else 0f,
+        animationSpec = tween(620, easing = FastOutSlowInEasing),
+        label = "name_fade"
+    )
+
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color(0xFF09090D)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Canvas(modifier = Modifier.size(164.dp, 142.dp)) {
+                val accent = Color(0xFFFFC94A)
+                val stroke = size.width * 0.105f
+                val left = androidx.compose.ui.geometry.Offset(size.width * 0.13f, size.height * 0.12f)
+                val peak = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.88f)
+                val right = androidx.compose.ui.geometry.Offset(size.width * 0.87f, size.height * 0.12f)
+                drawLine(accent, left, peak, strokeWidth = stroke, cap = StrokeCap.Round)
+                drawLine(accent, peak, right, strokeWidth = stroke, cap = StrokeCap.Round)
+
+                // A moving audio waveform travels through the open center of the V.
+                val centerY = size.height * (0.49f + 0.035f * kotlin.math.sin(phase * Math.PI * 2).toFloat())
+                val barCount =  nineBars
+                val gap = size.width * 0.018f
+                val barWidth = size.width * 0.026f
+                val total = barCount * barWidth + (barCount - 1) * gap
+                val startX = (size.width - total) / 2f
+                for (index in 0 until barCount) {
+                    val travel = (phase * (barCount + 2) + index) % (barCount + 2)
+                    val envelope = kotlin.math.max(0.16f, 1f - kotlin.math.abs(travel - (barCount + 1) / 2f) / ((barCount + 1) / 2f))
+                    val pulse = 0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin((phase * 6.283f) + index * 0.82f))
+                    val height = size.height * 0.23f * envelope * pulse
+                    val x = startX + index * (barWidth + gap)
+                    drawLine(
+                        color = accent,
+                        start = androidx.compose.ui.geometry.Offset(x, centerY - height / 2f),
+                        end = androidx.compose.ui.geometry.Offset(x, centerY + height / 2f),
+                        strokeWidth = barWidth,
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+            Spacer(Modifier.padding(top = 18.dp))
+            Text(
+                text = "Vyora",
+                color = Color.White,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp,
+                modifier = Modifier.graphicsLayer {
+                    translationY = nameOffset
+                    alpha = nameAlpha
+                }
+            )
+        }
+    }
+}
+
+private const val nineBars = 9
