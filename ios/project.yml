@@ -16,7 +16,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vyorasound.ios
-        VYORA_API_BASE_URL: http://127.0.0.1:8080
         PRODUCT_NAME: Vyora
         INFOPLIST_FILE: Vyora/Info.plist
         GENERATE_INFOPLIST_FILE: NO
