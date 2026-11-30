@@ -9,6 +9,7 @@ import android.graphics.Paint as NativePaint
 import android.graphics.RectF
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import kotlin.math.PI
 import kotlin.math.sin
 import android.net.Uri
