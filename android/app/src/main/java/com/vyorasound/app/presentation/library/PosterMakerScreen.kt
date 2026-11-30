@@ -379,35 +379,78 @@ fun PosterMakerScreen(
 
 @Composable
 private fun PosterPreviewOverlay(songs: List<Song>) {
-    Box(Modifier.fillMaxSize().background(
-        androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(
-                androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.04f),
-                androidx.compose.ui.graphics.Color.Transparent,
-                androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.78f)
+    Box(
+        Modifier.fillMaxSize().background(
+            androidx.compose.ui.graphics.Brush.verticalGradient(
+                listOf(
+                    androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.03f),
+                    androidx.compose.ui.graphics.Color.Transparent,
+                    androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.70f)
+                )
             )
         )
-    )) {
+    ) {
         val placements = listOf(
-            Modifier.align(Alignment.CenterStart).padding(start = 8.dp, top = 20.dp),
-            Modifier.align(Alignment.CenterEnd).padding(end = 8.dp, top = 110.dp),
-            Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 70.dp),
-            Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 190.dp)
+            Modifier.align(Alignment.CenterStart).padding(start = 5.dp, top = 8.dp),
+            Modifier.align(Alignment.CenterEnd).padding(end = 5.dp, top = 92.dp),
+            Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 58.dp),
+            Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 160.dp)
         )
         songs.take(4).forEachIndexed { index, song ->
-            Row(
-                modifier = placements[index].width(174.dp)
-                    .graphicsLayer { rotationZ = if (index % 2 == 0) -5f else 5f; shadowElevation = 18f }
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(androidx.compose.ui.graphics.Color(0xDD171923))
-                    .padding(7.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = placements[index].width(148.dp)
+                    .graphicsLayer {
+                        rotationZ = when (index) { 0 -> -5f; 1 -> 4f; 2 -> 3f; else -> -4f }
+                        shadowElevation = 22f
+                    }
+                    .clip(RoundedCornerShape(17.dp))
+                    .background(androidx.compose.ui.graphics.Color(0xD9141720))
+                    .padding(7.dp)
             ) {
-                NexaArtwork(url = song.thumbnailUrl, contentDescription = song.title, shape = RoundedCornerShape(8.dp), modifier = Modifier.size(42.dp))
-                Column(Modifier.weight(1f).padding(start = 7.dp)) {
-                    Text(song.title, color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold, maxLines = 1, fontSize = 10.sp)
-                    Text(song.artist, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.72f), maxLines = 1, fontSize = 8.sp)
-                    Text("Ⅱ  ···", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f), fontSize = 9.sp)
+                Box(
+                    Modifier.fillMaxWidth().height(112.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(androidx.compose.ui.graphics.Color(0xFF303440))
+                ) {
+                    NexaArtwork(
+                        url = song.thumbnailUrl,
+                        contentDescription = song.title,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Text(
+                        "VYORA",
+                        color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f),
+                        fontSize = 6.sp,
+                        letterSpacing = 1.5.sp,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
+                    )
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("♪ Vyora", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.52f), fontSize = 6.sp)
+                        Text(song.title, color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 9.sp)
+                        Text(song.artist, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.68f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 7.sp)
+                    }
+                    Text("♡", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.82f), fontSize = 16.sp)
+                }
+                Box(
+                    Modifier.fillMaxWidth().padding(top = 7.dp).height(2.dp)
+                        .clip(CircleShape).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.24f))
+                ) {
+                    Box(Modifier.fillMaxWidth(0.38f).height(2.dp).background(androidx.compose.ui.graphics.Color.White))
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 1.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("−:−", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f), fontSize = 6.sp)
+                    Text("◀   Ⅱ   ▶", color = androidx.compose.ui.graphics.Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text("−:−", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f), fontSize = 6.sp)
                 }
             }
         }
@@ -435,59 +478,106 @@ private fun renderVyoraPoster(source: Bitmap, songs: List<Song>, panX: Float, pa
     val extraY = max(0f, drawHeight - height)
     val left = (width - drawWidth) / 2f - panX * extraX * 0.45f
     val top = (height - drawHeight) / 2f - panY * extraY * 0.45f
-    val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    canvas.drawBitmap(source, null, RectF(left, top, left + drawWidth, top + drawHeight), imagePaint)
+    canvas.drawBitmap(source, null, RectF(left, top, left + drawWidth, top + drawHeight), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
 
-    val shade = Paint(Paint.ANTI_ALIAS_FLAG)
-    shade.shader = android.graphics.LinearGradient(
-        0f, height * 0.48f, 0f, height.toFloat(),
-        intArrayOf(0x00000000, 0xB8000000.toInt(), 0xF0000000.toInt()),
-        floatArrayOf(0f, 0.48f, 1f),
-        android.graphics.Shader.TileMode.CLAMP
-    )
+    val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = android.graphics.LinearGradient(
+            0f, height * 0.42f, 0f, height.toFloat(),
+            intArrayOf(0x08000000, 0x55000000, 0xC9000000.toInt()),
+            floatArrayOf(0f, 0.48f, 1f), android.graphics.Shader.TileMode.CLAMP
+        )
+    }
     canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), shade)
 
     val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.WHITE; textSize = 38f
+        color = AndroidColor.WHITE; textSize = 34f
         typeface = Typeface.create("sans-serif", Typeface.BOLD); letterSpacing = 5f
         setShadowLayer(10f, 0f, 3f, 0x99000000.toInt())
     }
-    canvas.drawText("VYORA", 72f, 112f, brandPaint)
+    canvas.drawText("VYORA", 58f, 92f, brandPaint)
+
+    // Tall floating player cards: large artwork first, then metadata and full controls.
     val layouts = listOf(
-        RectF(54f, 610f, 520f, 900f), RectF(555f, 760f, 1026f, 1050f),
-        RectF(45f, 1050f, 500f, 1335f), RectF(570f, 1190f, 1035f, 1475f)
+        RectF(42f, 390f, 490f, 965f),
+        RectF(590f, 500f, 1038f, 1075f),
+        RectF(38f, 1010f, 486f, 1585f),
+        RectF(592f, 1060f, 1040f, 1635f)
     )
-    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.WHITE; textSize = 34f; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
-    val artistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD9D5E6.toInt(); textSize = 25f }
-    val smallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCCFFFFFF.toInt(); textSize = 19f }
+    val white = AndroidColor.WHITE
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = white; textSize = 31f; typeface = Typeface.create("sans-serif", Typeface.BOLD)
+    }
+    val artistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD0D2DA.toInt(); textSize = 23f }
+    val tinyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99FFFFFF.toInt(); textSize = 16f }
+    val controlPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFF4F4F7.toInt(); textSize = 34f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
     songs.take(4).forEachIndexed { index, song ->
         val r = layouts[index]
-        val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xD91B1D27.toInt(); setShadowLayer(28f, 0f, 14f, 0x99000000.toInt()) }
         canvas.save()
-        canvas.rotate(if (index % 2 == 0) -4f else 4f, r.centerX(), r.centerY())
-        canvas.drawRoundRect(r, 30f, 30f, cardPaint)
-        val coverRect = RectF(r.left + 18f, r.top + 18f, r.left + 170f, r.top + 170f)
-        val cover = covers[song.id]
-        if (cover != null) {
-            canvas.save(); canvas.clipRect(coverRect); canvas.drawBitmap(cover, null, coverRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)); canvas.restore()
-        } else {
-            val coverPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = android.graphics.LinearGradient(coverRect.left, coverRect.top, coverRect.right, coverRect.bottom, 0xFF6D5A9E.toInt(), 0xFF252B40.toInt(), android.graphics.Shader.TileMode.CLAMP) }
-            canvas.drawRoundRect(coverRect, 18f, 18f, coverPaint)
-            canvas.drawText("♪", coverRect.left + 52f, coverRect.top + 105f, titlePaint)
+        canvas.rotate(when (index) { 0 -> -4.5f; 1 -> 4f; 2 -> 3f; else -> -3.5f }, r.centerX(), r.centerY())
+
+        val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xD9161922.toInt()
+            setShadowLayer(32f, 0f, 18f, 0xB0000000.toInt())
         }
-        canvas.drawText(song.title.take(22), r.left + 190f, r.top + 62f, titlePaint)
-        canvas.drawText(song.artist.take(25), r.left + 190f, r.top + 105f, artistPaint)
-        canvas.drawText("NOW PLAYING", r.left + 190f, r.top + 145f, smallPaint)
-        val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF; strokeWidth = 3f }
-        canvas.drawLine(r.left + 22f, r.top + 198f, r.right - 22f, r.top + 198f, divider)
-        canvas.drawText("◀    Ⅱ    ▶", r.left + 28f, r.top + 250f, titlePaint)
-        canvas.drawText("♡", r.right - 65f, r.top + 250f, titlePaint)
+        canvas.drawRoundRect(r, 34f, 34f, cardPaint)
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x55FFFFFF; style = Paint.Style.STROKE; strokeWidth = 2f
+        }
+        canvas.drawRoundRect(r, 34f, 34f, borderPaint)
+
+        val art = RectF(r.left + 18f, r.top + 18f, r.right - 18f, r.top + 318f)
+        val cover = covers[song.id]
+        val artPath = android.graphics.Path().apply { addRoundRect(art, 24f, 24f, android.graphics.Path.Direction.CW) }
+        canvas.save()
+        canvas.clipPath(artPath)
+        if (cover != null) {
+            canvas.drawBitmap(cover, null, art, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        } else {
+            val fallback = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = android.graphics.LinearGradient(art.left, art.top, art.right, art.bottom, 0xFF69764A.toInt(), 0xFF222733, android.graphics.Shader.TileMode.CLAMP)
+            }
+            canvas.drawRect(art, fallback)
+            val note = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCCFFFFFF.toInt(); textSize = 112f; textAlign = Paint.Align.CENTER }
+            canvas.drawText("♪", art.centerX(), art.centerY() + 38f, note)
+        }
+        val artShade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.LinearGradient(0f, art.bottom - 100f, 0f, art.bottom, 0x00000000, 0x99000000.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        }
+        canvas.drawRect(art, artShade)
+        val watermark = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCCFFFFFF.toInt(); textSize = 16f; letterSpacing = 2f }
+        canvas.drawText("VYORA", art.left + 18f, art.bottom - 18f, watermark)
+        canvas.restore()
+
+        val infoY = art.bottom + 45f
+        canvas.drawText("♪  VYORA", r.left + 22f, infoY, tinyPaint)
+        canvas.drawText(song.title.take(25), r.left + 22f, infoY + 43f, titlePaint)
+        canvas.drawText(song.artist.take(32), r.left + 22f, infoY + 76f, artistPaint)
+        val heart = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xDFFFFFFF.toInt(); textSize = 43f }
+        canvas.drawText("♡", r.right - 66f, infoY + 62f, heart)
+
+        val progressY = r.bottom - 112f
+        val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF; strokeWidth = 5f; strokeCap = Paint.Cap.ROUND }
+        canvas.drawLine(r.left + 24f, progressY, r.right - 24f, progressY, progressPaint)
+        progressPaint.color = 0xFFE8E8ED.toInt()
+        canvas.drawLine(r.left + 24f, progressY, r.left + 24f + (r.width() - 48f) * 0.42f, progressY, progressPaint)
+        canvas.drawCircle(r.left + 24f + (r.width() - 48f) * 0.42f, progressY, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = white })
+        canvas.drawText("0:38", r.left + 24f, progressY + 28f, tinyPaint)
+        canvas.drawText("−:−", r.right - 62f, progressY + 28f, tinyPaint)
+
+        canvas.drawText("◀", r.left + 72f, r.bottom - 28f, controlPaint)
+        canvas.drawText("Ⅱ", r.centerX() - 18f, r.bottom - 25f, Paint(controlPaint).apply { textSize = 42f })
+        canvas.drawText("▶", r.right - 112f, r.bottom - 28f, controlPaint)
         canvas.restore()
     }
-    val footer = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF20A0B10.toInt() }
-    canvas.drawRect(0f, height - 76f, width.toFloat(), height.toFloat(), footer)
-    val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.WHITE; textSize = 38f; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
-    canvas.drawText("◉  Vyora", 70f, height - 25f, footerPaint)
+
+    val footer = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xD90A0B10.toInt() }
+    canvas.drawRect(0f, height - 58f, width.toFloat(), height.toFloat(), footer)
+    val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = white; textSize = 31f; typeface = Typeface.create("sans-serif", Typeface.BOLD)
+    }
+    canvas.drawText("◉  Vyora", 58f, height - 18f, footerPaint)
     return output
 }
 
