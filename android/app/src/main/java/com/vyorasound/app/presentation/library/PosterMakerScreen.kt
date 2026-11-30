@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -217,6 +219,22 @@ fun PosterMakerScreen(
     var modelDownloadProgress by remember { mutableStateOf<PosterModelDownloadProgress?>(null) }
     var ppModelDownloaded by remember { mutableStateOf(PosterObjectSegmenter.isModelDownloaded(context)) }
     var isDownloadingModel by remember { mutableStateOf(false) }
+    var modelDownloadTitle by remember { mutableStateOf("Mengunduh model AI") }
+    var selectedPromptModel by remember { mutableStateOf<PosterPromptModel?>(null) }
+    var mobileSamDownloaded by remember { mutableStateOf(PosterPromptModelStore.isDownloaded(context, PosterPromptModel.MOBILE_SAM)) }
+    var sam21TinyDownloaded by remember { mutableStateOf(PosterPromptModelStore.isDownloaded(context, PosterPromptModel.SAM_21_TINY)) }
+    var sam21LargeDownloaded by remember { mutableStateOf(PosterPromptModelStore.isDownloaded(context, PosterPromptModel.SAM_21_HIERA_LARGE)) }
+    var promptAddMode by remember { mutableStateOf(true) }
+    val promptPoints = remember { mutableStateListOf<PosterPromptPoint>() }
+    var activePromptRuntimeModel by remember { mutableStateOf<PosterPromptModel?>(null) }
+    var encodedPromptPhoto by remember { mutableStateOf<Bitmap?>(null) }
+    val promptRuntimeHolder = remember { arrayOfNulls<PosterPromptRuntime>(1) }
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { promptRuntimeHolder[0]?.close() }
+            promptRuntimeHolder[0] = null
+        }
+    }
     var selectedPlaylist by remember { mutableStateOf<Playlist?>(null) }
     val selectedSongs = remember { mutableStateListOf<Song>() }
     val frontSongIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
@@ -232,6 +250,29 @@ fun PosterMakerScreen(
     var pendingExport by remember { mutableStateOf<Bitmap?>(null) }
     var photoError by remember { mutableStateOf<String?>(null) }
     var isLoadingPhoto by remember { mutableStateOf(false) }
+
+    fun clearPromptRuntime() {
+        runCatching { promptRuntimeHolder[0]?.close() }
+        promptRuntimeHolder[0] = null
+        activePromptRuntimeModel = null
+        encodedPromptPhoto = null
+    }
+
+    fun selectPromptModel(model: PosterPromptModel?) {
+        clearPromptRuntime()
+        selectedPromptModel = model
+        promptPoints.clear()
+        promptAddMode = true
+        brushMode = false
+        photo?.let { current ->
+            foreground = Bitmap.createBitmap(current.width, current.height, Bitmap.Config.ARGB_8888)
+            foregroundRevision++
+        }
+        segmentationMessage = when (model) {
+            null -> "PP-MattingV1 dipilih. Gunakan Ulangi AI atau Perbaiki Potongan."
+            else -> "${model.title} dipilih. Sentuh objek pada foto untuk membuat seleksi."
+        }
+    }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) scope.launch {
@@ -249,7 +290,9 @@ fun PosterMakerScreen(
             segmentationMessage = null
             photoError = if (decoded == null) "Foto tidak bisa dibaca. Coba pilih JPG atau PNG lain." else null
             isLoadingPhoto = false
-            if (decoded != null) {
+            clearPromptRuntime()
+            promptPoints.clear()
+            if (decoded != null && selectedPromptModel == null) {
                 if (ppModelDownloaded || PosterObjectSegmenter.isModelDownloaded(context)) {
                     ppModelDownloaded = true
                     isSegmenting = true
@@ -266,8 +309,10 @@ fun PosterMakerScreen(
                         foregroundRevision++
                     }
                 } else {
-                    segmentationMessage = "Model belum diunduh. Pilih PP-MattingV1 di bagian Model AI lalu tekan Unduh."
+                    segmentationMessage = "Pilih model AI dan unduh dulu sebelum memotong foto."
                 }
+            } else if (decoded != null && selectedPromptModel != null) {
+                segmentationMessage = "Sentuh objek pada foto untuk memilihnya menggunakan ${selectedPromptModel!!.title}."
             }
             panX = 0f
             panY = 0f
@@ -358,6 +403,70 @@ fun PosterMakerScreen(
                         Box(
                             modifier = Modifier.fillMaxWidth().aspectRatio(posterRatio)
                                 .clip(RoundedCornerShape(12.dp))
+                                .pointerInput(
+                                    photo, selectedPromptModel, promptAddMode, brushMode,
+                                    isSegmenting, fitPhoto, posterRatio, panX, panY
+                                ) {
+                                    detectTapGestures { tap ->
+                                        val currentPhoto = photo
+                                        val model = selectedPromptModel
+                                        if (model != null && currentPhoto != null && !brushMode && !isSegmenting) {
+                                            val imageRect = PosterCanvasRenderer.photoDestination(
+                                                size.width.toFloat(), size.height.toFloat(),
+                                                currentPhoto.width, currentPhoto.height, fitPhoto, panX, panY
+                                            )
+                                            if (imageRect.contains(tap.x, tap.y)) {
+                                                val x = ((tap.x - imageRect.left) / imageRect.width())
+                                                    .coerceIn(0f, 1f) * (currentPhoto.width - 1)
+                                                val y = ((tap.y - imageRect.top) / imageRect.height())
+                                                    .coerceIn(0f, 1f) * (currentPhoto.height - 1)
+                                                val point = PosterPromptPoint(x, y, promptAddMode)
+                                                val nextPoints = (promptPoints.toList() + point).takeLast(12)
+                                                if (nextPoints.none { it.positive }) {
+                                                    segmentationMessage = "Tambahkan titik positif pada objek terlebih dahulu."
+                                                } else {
+                                                    scope.launch {
+                                                        isSegmenting = true
+                                                        val modelBeforeTap = activePromptRuntimeModel
+                                                        val photoBeforeTap = encodedPromptPhoto
+                                                        try {
+                                                            val result = withContext(Dispatchers.Default) {
+                                                                var runtime = promptRuntimeHolder[0]
+                                                                if (runtime == null || modelBeforeTap != model) {
+                                                                    runCatching { runtime?.close() }
+                                                                    runtime = PosterPromptModelStore.createRuntime(context, model)
+                                                                    promptRuntimeHolder[0] = runtime
+                                                                }
+                                                                if (photoBeforeTap !== currentPhoto || modelBeforeTap != model) {
+                                                                    runtime!!.encode(currentPhoto)
+                                                                }
+                                                                runtime!!.segment(nextPoints)
+                                                            }
+                                                            promptPoints.clear()
+                                                            promptPoints.addAll(nextPoints)
+                                                            encodedPromptPhoto = currentPhoto
+                                                            activePromptRuntimeModel = model
+                                                            foreground = result
+                                                            foregroundRevision++
+                                                            segmentationMessage =
+                                                                "${model.title} · ${nextPoints.size} titik · " +
+                                                                    if (promptAddMode) "objek ditambahkan" else "area latar dikurangi"
+                                                        } catch (error: OutOfMemoryError) {
+                                                            clearPromptRuntime()
+                                                            segmentationMessage =
+                                                                "Memori tidak cukup untuk model ini. Coba SAM 2.1 Tiny atau MobileSAM."
+                                                        } catch (error: Exception) {
+                                                            segmentationMessage =
+                                                                "Seleksi gagal: ${error.message ?: "model tidak dapat dijalankan"}"
+                                                        } finally {
+                                                            isSegmenting = false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 .pointerInput(photo, brushMode, brushAddMode, brushSize, fitPhoto, posterRatio) {
                                     var previousBrushPoint: androidx.compose.ui.geometry.Offset? = null
                                     detectDragGestures(
@@ -425,6 +534,7 @@ fun PosterMakerScreen(
                     }
                     Button(
                         onClick = { photoPicker.launch("image/*") },
+                        enabled = !isSegmenting && !isLoadingPhoto && !isDownloadingModel,
                         modifier = Modifier.align(Alignment.BottomEnd),
                         colors = ButtonDefaults.buttonColors(containerColor = NexaColors.Primary)
                     ) {
@@ -448,7 +558,7 @@ fun PosterMakerScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                if (progress.isComplete) "Model selesai diunduh" else "Mengunduh model PP-MattingV1",
+                                if (progress.isComplete) "Model selesai diunduh" else modelDownloadTitle,
                                 color = NexaColors.TextPrimary,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f)
@@ -513,14 +623,30 @@ fun PosterMakerScreen(
                             )
                         }
                         Button(
-                            enabled = !isDownloadingModel && !isSegmenting,
+                            enabled = !isDownloadingModel && !isSegmenting &&
+                                !(ppModelDownloaded && selectedPromptModel == null),
                             onClick = {
                                 if (ppModelDownloaded) {
-                                    segmentationMessage = "PP-MattingV1 dipilih sebagai model pemotongan."
+                                    selectPromptModel(null)
+                                    val currentPhoto = photo
+                                    if (currentPhoto != null) {
+                                        scope.launch {
+                                            isSegmenting = true
+                                            try {
+                                                val cutout = PosterObjectSegmenter.extractForeground(context, currentPhoto)
+                                                if (cutout != null) foreground = cutout
+                                                segmentationMessage = if (cutout != null) "PP-MattingV1 selesai memotong manusia." else "PP-MattingV1 gagal memproses foto ini."
+                                            } finally {
+                                                isSegmenting = false
+                                                foregroundRevision++
+                                            }
+                                        }
+                                    }
                                 } else {
                                     scope.launch {
                                         isDownloadingModel = true
                                         modelDownloadProgress = null
+                                        modelDownloadTitle = "Mengunduh PP-MattingV1"
                                         val success = PosterObjectSegmenter.downloadModel(context) { progress ->
                                             scope.launch(Dispatchers.Main.immediate) {
                                                 modelDownloadProgress = progress
@@ -528,6 +654,7 @@ fun PosterMakerScreen(
                                         }
                                         ppModelDownloaded = success || PosterObjectSegmenter.isModelDownloaded(context)
                                         if (ppModelDownloaded) {
+                                            selectPromptModel(null)
                                             segmentationMessage = "PP-MattingV1 siap digunakan. Model lain tetap tersimpan dan tidak dihapus."
                                             val currentPhoto = photo
                                             if (currentPhoto != null) {
@@ -556,10 +683,100 @@ fun PosterMakerScreen(
                             Text(
                                 when {
                                     isDownloadingModel -> "Mengunduh…"
+                                    ppModelDownloaded && selectedPromptModel == null -> "Terpilih"
                                     ppModelDownloaded -> "Pilih"
                                     else -> "Unduh"
                                 }
                             )
+                        }
+                    }
+                    androidx.compose.material3.HorizontalDivider(color = NexaColors.Surface)
+                    listOf(
+                        PosterPromptModel.MOBILE_SAM,
+                        PosterPromptModel.SAM_21_TINY,
+                        PosterPromptModel.SAM_21_HIERA_LARGE
+                    ).forEach { model ->
+                        val downloaded = when (model) {
+                            PosterPromptModel.MOBILE_SAM -> mobileSamDownloaded
+                            PosterPromptModel.SAM_21_TINY -> sam21TinyDownloaded
+                            PosterPromptModel.SAM_21_HIERA_LARGE -> sam21LargeDownloaded
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(model.title, color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                                    if (selectedPromptModel == model) {
+                                        Text(" · Terpilih", color = NexaColors.Primary, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                                Text(
+                                    "${model.downloadSize} · " +
+                                        if (downloaded) "Sudah diverifikasi di perangkat" else "Belum diunduh",
+                                    color = NexaColors.TextSecondary,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Text(model.description, color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Button(
+                                enabled = !isDownloadingModel && !isSegmenting &&
+                                    !(downloaded && selectedPromptModel == model),
+                                onClick = {
+                                    if (downloaded) {
+                                        selectPromptModel(model)
+                                    } else {
+                                        scope.launch {
+                                            isDownloadingModel = true
+                                            modelDownloadProgress = null
+                                            modelDownloadTitle = "Mengunduh ${model.title}"
+                                            try {
+                                                val success = PosterPromptModelStore.download(
+                                                    context,
+                                                    model,
+                                                    onFileChanged = { fileName ->
+                                                        scope.launch(Dispatchers.Main.immediate) {
+                                                            modelDownloadTitle = "Mengunduh ${model.title} · $fileName"
+                                                        }
+                                                    },
+                                                    onProgress = { progress ->
+                                                        scope.launch(Dispatchers.Main.immediate) {
+                                                            modelDownloadProgress = progress
+                                                        }
+                                                    }
+                                                )
+                                                mobileSamDownloaded = PosterPromptModelStore.isDownloaded(context, PosterPromptModel.MOBILE_SAM)
+                                                sam21TinyDownloaded = PosterPromptModelStore.isDownloaded(context, PosterPromptModel.SAM_21_TINY)
+                                                sam21LargeDownloaded = PosterPromptModelStore.isDownloaded(context, PosterPromptModel.SAM_21_HIERA_LARGE)
+                                                segmentationMessage = if (success) {
+                                                    "${model.title} berhasil diunduh dan lolos verifikasi SHA-256."
+                                                } else {
+                                                    "Unduhan ${model.title} belum lengkap."
+                                                }
+                                                if (success) selectPromptModel(model)
+                                            } catch (error: Exception) {
+                                                segmentationMessage = "Unduhan gagal: ${error.message ?: "periksa koneksi"}"
+                                            } finally {
+                                                isDownloadingModel = false
+                                                modelDownloadProgress = null
+                                            }
+                                        }
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (downloaded) NexaColors.Surface else NexaColors.Primary
+                                )
+                            ) {
+                                Text(
+                                    when {
+                                        isDownloadingModel -> "Mengunduh…"
+                                        downloaded && selectedPromptModel == model -> "Terpilih"
+                                        downloaded -> "Pilih"
+                                        else -> "Unduh"
+                                    }
+                                )
+                            }
                         }
                     }
                     androidx.compose.material3.HorizontalDivider(color = NexaColors.Surface)
@@ -583,18 +800,9 @@ fun PosterMakerScreen(
                     }
                     androidx.compose.material3.HorizontalDivider(color = NexaColors.Surface)
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("SAM 2.1 Hiera Large", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Checkpoint resmi berupa PyTorch. Belum tersedia sebagai paket runtime Android Vyora, jadi unduhan mentah belum akan bisa dijalankan.",
-                            color = NexaColors.TextSecondary,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    androidx.compose.material3.HorizontalDivider(color = NexaColors.Surface)
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("SAM 3.1", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Butuh pipeline PyTorch/CUDA atau hasil konversi edge khusus. Belum tersedia sebagai runtime Android Vyora.",
+                            "SAM 3 punya seleksi berbasis teks dan multi-objek, tetapi runtime Android dan pipeline tiga modelnya belum tersedia di Vyora. Tidak ditampilkan sebagai unduhan aktif agar tidak mengunduh file yang belum bisa dijalankan.",
                             color = NexaColors.TextSecondary,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -757,7 +965,7 @@ fun PosterMakerScreen(
                                     }
                                 }
                             },
-                            enabled = ppModelDownloaded && !isSegmenting,
+                            enabled = selectedPromptModel == null && ppModelDownloaded && !isSegmenting,
                             colors = ButtonDefaults.buttonColors(containerColor = NexaColors.SurfaceHigh)
                         ) { Text("Ulangi AI") }
                     }
@@ -765,24 +973,49 @@ fun PosterMakerScreen(
                         onClick = {
                             val currentPhoto = photo
                             val currentMask = foreground
+                            val promptModel = selectedPromptModel
+                            val points = promptPoints.toList()
+                            val modelBeforeRefine = activePromptRuntimeModel
+                            val photoBeforeRefine = encodedPromptPhoto
                             if (currentPhoto != null && currentMask != null && !isSegmenting) {
                                 scope.launch {
                                     isSegmenting = true
                                     brushMode = false
                                     modelDownloadProgress = null
                                     try {
-                                        val refined = PosterObjectSegmenter.refineForeground(
-                                            context, currentPhoto, currentMask
-                                        ) { progress ->
-                                            scope.launch(Dispatchers.Main.immediate) {
-                                                modelDownloadProgress = progress
+                                        if (promptModel != null && points.any { it.positive }) {
+                                            val refined = withContext(Dispatchers.Default) {
+                                                var runtime = promptRuntimeHolder[0]
+                                                if (runtime == null || modelBeforeRefine != promptModel) {
+                                                    runCatching { runtime?.close() }
+                                                    runtime = PosterPromptModelStore.createRuntime(context, promptModel)
+                                                    promptRuntimeHolder[0] = runtime
+                                                }
+                                                if (photoBeforeRefine !== currentPhoto || modelBeforeRefine != promptModel) {
+                                                    runtime!!.encode(currentPhoto)
+                                                }
+                                                runtime!!.segment(points)
                                             }
-                                        }
-                                        if (refined != null) {
                                             foreground = refined
-                                            segmentationMessage = "Potongan disempurnakan. Area yang kurang dan berlebih sudah dievaluasi ulang."
+                                            encodedPromptPhoto = currentPhoto
+                                            activePromptRuntimeModel = promptModel
+                                            segmentationMessage = "${promptModel.title} memperbarui seleksi dari semua titik koreksi."
+                                        } else if (promptModel == null && ppModelDownloaded) {
+                                            val refined = PosterObjectSegmenter.refineForeground(
+                                                context, currentPhoto, currentMask
+                                            ) { progress ->
+                                                scope.launch(Dispatchers.Main.immediate) {
+                                                    modelDownloadProgress = progress
+                                                }
+                                            }
+                                            if (refined != null) {
+                                                foreground = refined
+                                                segmentationMessage = "Potongan disempurnakan. Area yang kurang dan berlebih sudah dievaluasi ulang."
+                                            } else {
+                                                segmentationMessage = "Penyempurnaan gagal. Potongan sebelumnya tetap dipertahankan."
+                                            }
                                         } else {
-                                            segmentationMessage = "Penyempurnaan gagal. Potongan sebelumnya tetap dipertahankan."
+                                            segmentationMessage = "Pilih dan unduh model pemotongan terlebih dahulu."
                                         }
                                     } finally {
                                         isSegmenting = false
@@ -792,17 +1025,70 @@ fun PosterMakerScreen(
                                 }
                             }
                         },
-                        enabled = !isSegmenting && ppModelDownloaded,
+                        enabled = !isSegmenting && (
+                            (selectedPromptModel != null && promptPoints.any { it.positive }) ||
+                                (selectedPromptModel == null && ppModelDownloaded)
+                            ),
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = NexaColors.Primary)
                     ) {
-                        Text(if (isSegmenting) "Menyempurnakan potongan…" else "Perbaiki & Sempurnakan Potongan")
+                        Text(
+                            when {
+                                isSegmenting -> "Menyempurnakan potongan…"
+                                selectedPromptModel != null -> "Perbarui Seleksi AI"
+                                else -> "Perbaiki & Sempurnakan Potongan"
+                            }
+                        )
                     }
                     Text(
-                        "AI mengevaluasi ulang mask yang sekarang pada resolusi lebih tinggi. Hasil lama digabungkan dengan prediksi baru agar koreksi yang sudah ada tidak langsung dibuang.",
+                        if (selectedPromptModel != null) {
+                            "Setiap titik positif/negatif dikirim kembali ke model agar batas objek diperbarui berdasarkan koreksi lu."
+                        } else {
+                            "AI mengevaluasi ulang mask yang sekarang pada resolusi lebih tinggi. Hasil lama digabungkan dengan prediksi baru agar koreksi yang sudah ada tidak langsung dibuang."
+                        },
                         color = NexaColors.TextSecondary,
                         style = MaterialTheme.typography.bodySmall
                     )
+                    if (selectedPromptModel != null) {
+                        Text(
+                            "Seleksi ${selectedPromptModel!!.title} · ${promptPoints.size} titik",
+                            color = NexaColors.TextPrimary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "Sentuh bagian objek untuk menambah area. Ubah ke Hapus area lalu sentuh background yang ikut terseleksi.",
+                            color = NexaColors.TextSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { promptAddMode = true },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (promptAddMode) NexaColors.Primary else NexaColors.SurfaceHigh
+                                ),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Tambah objek") }
+                            Button(
+                                onClick = { promptAddMode = false },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (!promptAddMode) NexaColors.Primary else NexaColors.SurfaceHigh
+                                ),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Hapus area") }
+                            Button(
+                                onClick = {
+                                    promptPoints.clear()
+                                    foreground = photo?.let {
+                                        Bitmap.createBitmap(it.width, it.height, Bitmap.Config.ARGB_8888)
+                                    }
+                                    foregroundRevision++
+                                    segmentationMessage = "Titik seleksi direset."
+                                },
+                                enabled = promptPoints.isNotEmpty() && !isSegmenting,
+                                colors = ButtonDefaults.buttonColors(containerColor = NexaColors.SurfaceHigh)
+                            ) { Text("Reset") }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = { brushAddMode = true },
