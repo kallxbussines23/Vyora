@@ -80,7 +80,7 @@ fun LyricsBottomSheet(song: Song, positionMs: Long, onDismiss: () -> Unit) {
 
             if (result == null || (result.plainLyrics.isNullOrBlank() && result.syncedLyrics.isNullOrBlank())) {
                 delay(350)
-                val search = api.searchLyrics("\${song.title} \${song.artist}".trim())
+                val search = api.searchLyrics((song.title + " " + song.artist).trim())
                 if (search.isSuccessful) {
                     val candidates = search.body().orEmpty()
                     result = candidates.firstOrNull { candidate ->
