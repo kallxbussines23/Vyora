@@ -203,7 +203,7 @@ internal object PosterCanvasRenderer {
         val cy = rect.centerY()
         canvas.save()
         canvas.translate(cx, cy)
-        val scale = coverScale.coerceIn(0.72f, 1.08f)
+        val scale = coverScale.coerceIn(0.5f, 2f)
         canvas.scale(scale, scale)
         canvas.translate(-cx, -cy)
 

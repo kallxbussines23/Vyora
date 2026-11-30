@@ -672,8 +672,8 @@ fun PosterMakerScreen(
                 if (photo != null) {
                     Text("Ukuran cover", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                     Text("Atur besar atau kecil semua kartu musik.", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                    Slider(value = coverScale, onValueChange = { coverScale = it }, valueRange = 0.72f..1.08f)
-                    Text("${(coverScale * 100).toInt()}%", color = NexaColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
+                    Slider(value = coverScale, onValueChange = { coverScale = it }, valueRange = 0.5f..2f)
+                    Text("${(coverScale * 100).toInt()}% · 50–200%", color = NexaColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
                 }
             }
             item {
