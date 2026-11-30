@@ -43,6 +43,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -221,6 +222,10 @@ fun PosterMakerScreen(
     var isDownloadingModel by remember { mutableStateOf(false) }
     var modelDownloadTitle by remember { mutableStateOf("Mengunduh model AI") }
     var selectedPromptModel by remember { mutableStateOf<PosterPromptModel?>(null) }
+    var mamModeSelected by remember { mutableStateOf(false) }
+    var mamPromptText by remember { mutableStateOf("") }
+    var mamModelReady by remember { mutableStateOf(PosterMamModelStore.isReady(context)) }
+    val mamRuntimeHolder = remember { arrayOfNulls<PosterMamTextPromptRuntime>(1) }
     var mobileSamDownloaded by remember { mutableStateOf(PosterPromptModelStore.isDownloaded(context, PosterPromptModel.MOBILE_SAM)) }
     var sam21TinyDownloaded by remember { mutableStateOf(PosterPromptModelStore.isDownloaded(context, PosterPromptModel.SAM_21_TINY)) }
     var sam21LargeDownloaded by remember { mutableStateOf(PosterPromptModelStore.isDownloaded(context, PosterPromptModel.SAM_21_HIERA_LARGE)) }
@@ -233,6 +238,8 @@ fun PosterMakerScreen(
         onDispose {
             runCatching { promptRuntimeHolder[0]?.close() }
             promptRuntimeHolder[0] = null
+            runCatching { mamRuntimeHolder[0]?.close() }
+            mamRuntimeHolder[0] = null
         }
     }
     var selectedPlaylist by remember { mutableStateOf<Playlist?>(null) }
@@ -261,6 +268,7 @@ fun PosterMakerScreen(
     fun selectPromptModel(model: PosterPromptModel?) {
         clearPromptRuntime()
         selectedPromptModel = model
+        mamModeSelected = false
         promptPoints.clear()
         promptAddMode = true
         brushMode = false
@@ -292,7 +300,7 @@ fun PosterMakerScreen(
             isLoadingPhoto = false
             clearPromptRuntime()
             promptPoints.clear()
-            if (decoded != null && selectedPromptModel == null) {
+            if (decoded != null && selectedPromptModel == null && !mamModeSelected) {
                 if (ppModelDownloaded || PosterObjectSegmenter.isModelDownloaded(context)) {
                     ppModelDownloaded = true
                     isSegmenting = true
@@ -313,6 +321,8 @@ fun PosterMakerScreen(
                 }
             } else if (decoded != null && selectedPromptModel != null) {
                 segmentationMessage = "Sentuh objek pada foto untuk memilihnya menggunakan ${selectedPromptModel!!.title}."
+            } else if (decoded != null && mamModeSelected) {
+                segmentationMessage = "Foto siap. Masukkan prompt teks, lalu proses dengan MAM secara lokal."
             }
             panX = 0f
             panY = 0f
@@ -330,6 +340,32 @@ fun PosterMakerScreen(
             isLoadingCovers = false
         } else {
             isLoadingCovers = false
+        }
+    }
+
+    val mamPackPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            isDownloadingModel = true
+            modelDownloadTitle = "Memasang paket Matting-Anything"
+            segmentationMessage = "Memverifikasi dan memasang paket model MAM…"
+            try {
+                withContext(Dispatchers.IO) {
+                    mamRuntimeHolder[0]?.close()
+                    mamRuntimeHolder[0] = null
+                    PosterMamModelStore.importPack(context, uri)
+                }
+                mamModelReady = PosterMamModelStore.isReady(context)
+                segmentationMessage = if (mamModelReady) {
+                    "Paket MAM terpasang dan semua file lolos verifikasi SHA-256."
+                } else {
+                    "Paket MAM belum lengkap setelah pemasangan."
+                }
+            } catch (error: Exception) {
+                segmentationMessage = "Impor paket MAM gagal: ${error.message ?: "file tidak valid"}"
+            } finally {
+                isDownloadingModel = false
+                modelDownloadProgress = null
+            }
         }
     }
 
@@ -691,121 +727,108 @@ fun PosterMakerScreen(
                         }
                     }
                     androidx.compose.material3.HorizontalDivider(color = NexaColors.Surface)
-                    listOf(
-                        PosterPromptModel.MOBILE_SAM,
-                        PosterPromptModel.SAM_21_TINY,
-                        PosterPromptModel.SAM_21_HIERA_LARGE
-                    ).forEach { model ->
-                        val downloaded = when (model) {
-                            PosterPromptModel.MOBILE_SAM -> mobileSamDownloaded
-                            PosterPromptModel.SAM_21_TINY -> sam21TinyDownloaded
-                            PosterPromptModel.SAM_21_HIERA_LARGE -> sam21LargeDownloaded
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(model.title, color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                                    if (selectedPromptModel == model) {
-                                        Text(" · Terpilih", color = NexaColors.Primary, style = MaterialTheme.typography.labelSmall)
-                                    }
-                                }
+                                Text("Matting Anything (MAM)", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "${model.downloadSize} · " +
-                                        if (downloaded) "Sudah diverifikasi di perangkat" else "Belum diunduh",
+                                    if (mamModelReady) "Paket lengkap · ONNX lokal · siap digunakan"
+                                    else "Paket belum dipasang · estimasi 1–2 GB",
                                     color = NexaColors.TextSecondary,
                                     style = MaterialTheme.typography.bodySmall
                                 )
-                                Text(model.description, color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                             }
                             Button(
-                                enabled = !isDownloadingModel && !isSegmenting &&
-                                    !(downloaded && selectedPromptModel == model),
+                                enabled = !isDownloadingModel && !isSegmenting,
+                                onClick = { mamPackPicker.launch(arrayOf("application/zip", "application/octet-stream")) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (mamModelReady) NexaColors.Surface else NexaColors.Primary
+                                )
+                            ) {
+                                Text(if (isDownloadingModel) "Memasang…" else if (mamModelReady) "Ganti paket" else "Import paket MAM")
+                            }
+                        }
+                        Text(
+                            "GroundingDINO memahami prompt, SAM ViT-B menemukan objek, lalu MAM M2M membuat alpha matte. Semua inferensi berjalan di perangkat.",
+                            color = NexaColors.TextSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        OutlinedTextField(
+                            value = mamPromptText,
+                            onValueChange = { mamPromptText = it.take(350) },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !isSegmenting,
+                            singleLine = false,
+                            minLines = 1,
+                            maxLines = 3,
+                            placeholder = { Text("Contoh: orang yang memegang handphone") },
+                            label = { Text("Prompt objek") }
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                enabled = !isDownloadingModel && !isSegmenting,
                                 onClick = {
-                                    if (downloaded) {
-                                        selectPromptModel(model)
+                                    clearPromptRuntime()
+                                    selectedPromptModel = null
+                                    mamModeSelected = true
+                                    promptPoints.clear()
+                                    brushMode = false
+                                    segmentationMessage = if (photo == null) {
+                                        "MAM dipilih. Pilih foto, masukkan prompt, lalu proses."
                                     } else {
-                                        scope.launch {
-                                            isDownloadingModel = true
-                                            modelDownloadProgress = null
-                                            modelDownloadTitle = "Mengunduh ${model.title}"
-                                            try {
-                                                val success = PosterPromptModelStore.download(
-                                                    context,
-                                                    model,
-                                                    onFileChanged = { fileName ->
-                                                        scope.launch(Dispatchers.Main.immediate) {
-                                                            modelDownloadTitle = "Mengunduh ${model.title} · $fileName"
-                                                        }
-                                                    },
-                                                    onProgress = { progress ->
-                                                        scope.launch(Dispatchers.Main.immediate) {
-                                                            modelDownloadProgress = progress
-                                                        }
-                                                    }
-                                                )
-                                                mobileSamDownloaded = PosterPromptModelStore.isDownloaded(context, PosterPromptModel.MOBILE_SAM)
-                                                sam21TinyDownloaded = PosterPromptModelStore.isDownloaded(context, PosterPromptModel.SAM_21_TINY)
-                                                sam21LargeDownloaded = PosterPromptModelStore.isDownloaded(context, PosterPromptModel.SAM_21_HIERA_LARGE)
-                                                segmentationMessage = if (success) {
-                                                    "${model.title} berhasil diunduh dan lolos verifikasi SHA-256."
-                                                } else {
-                                                    "Unduhan ${model.title} belum lengkap."
-                                                }
-                                                if (success) selectPromptModel(model)
-                                            } catch (error: Exception) {
-                                                segmentationMessage = "Unduhan gagal: ${error.message ?: "periksa koneksi"}"
-                                            } finally {
-                                                isDownloadingModel = false
-                                                modelDownloadProgress = null
-                                            }
-                                        }
+                                        "MAM dipilih. Masukkan prompt teks, lalu proses fotonya."
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (downloaded) NexaColors.Surface else NexaColors.Primary
-                                )
-                            ) {
-                                Text(
-                                    when {
-                                        isDownloadingModel -> "Mengunduh…"
-                                        downloaded && selectedPromptModel == model -> "Terpilih"
-                                        downloaded -> "Pilih"
-                                        else -> "Unduh"
+                                    containerColor = if (mamModeSelected) NexaColors.Surface else NexaColors.Primary
+                                ),
+                                modifier = Modifier.weight(1f)
+                            ) { Text(if (mamModeSelected) "MAM terpilih" else "Pilih MAM") }
+                            Button(
+                                enabled = mamModelReady && photo != null && mamPromptText.isNotBlank() &&
+                                    !isDownloadingModel && !isSegmenting,
+                                onClick = {
+                                    val currentPhoto = photo ?: return@Button
+                                    mamModeSelected = true
+                                    selectedPromptModel = null
+                                    scope.launch {
+                                        isSegmenting = true
+                                        segmentationMessage = "GroundingDINO mencari objek dari prompt…"
+                                        try {
+                                            val result = withContext(Dispatchers.IO) {
+                                                val runtime = mamRuntimeHolder[0]
+                                                    ?: PosterMamModelStore.createRuntime(context).also {
+                                                        mamRuntimeHolder[0] = it
+                                                    }
+                                                runtime.extractForeground(currentPhoto, mamPromptText)
+                                            }
+                                            foreground = result
+                                            foregroundRevision++
+                                            segmentationMessage = "MAM selesai: prompt diproses secara lokal menjadi alpha matte."
+                                        } catch (error: OutOfMemoryError) {
+                                            runCatching { mamRuntimeHolder[0]?.close() }
+                                            mamRuntimeHolder[0] = null
+                                            segmentationMessage = "RAM tidak cukup untuk memuat pipeline MAM. Tutup aplikasi lain lalu coba lagi."
+                                        } catch (error: Exception) {
+                                            segmentationMessage = "Pemrosesan MAM gagal: ${error.message ?: "model tidak dapat dijalankan"}"
+                                        } finally {
+                                            isSegmenting = false
+                                        }
                                     }
-                                )
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = NexaColors.Primary),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(if (isSegmenting) "Memproses…" else "Potong dengan MAM")
                             }
                         }
-                    }
-                    androidx.compose.material3.HorizontalDivider(color = NexaColors.Surface)
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("BRIA RMBG 2.0", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Varian ONNX tersedia, tetapi akses bobot resminya dibatasi dan lisensinya non-komersial. Belum dapat diunduh langsung dari aplikasi.",
-                            color = NexaColors.TextSecondary,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Button(
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://huggingface.co/briaai/RMBG-2.0"))
-                                    )
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = NexaColors.Surface)
-                        ) { Text("Lihat akses & lisensi") }
-                    }
-                    androidx.compose.material3.HorizontalDivider(color = NexaColors.Surface)
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("SAM 3.1", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "SAM 3 punya seleksi berbasis teks dan multi-objek, tetapi runtime Android dan pipeline tiga modelnya belum tersedia di Vyora. Tidak ditampilkan sebagai unduhan aktif agar tidak mengunduh file yang belum bisa dijalankan.",
-                            color = NexaColors.TextSecondary,
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                        if (!mamModelReady) {
+                            Text(
+                                "Paket dibuat lewat Actions → Export Matting-Anything model pack. Unduh artefak vyora-mam-onnx-v1, ekstrak ZIP-nya, lalu impor file ZIP di sini. Sisakan beberapa GB ruang kosong selama impor.",
+                                color = NexaColors.TextSecondary,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     }
                 }
             }
