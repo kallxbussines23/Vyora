@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Person
@@ -48,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -103,7 +107,88 @@ fun LibraryScreen(
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var showArchive by rememberSaveable { mutableStateOf(false) }
+    var showDownloadInbox by rememberSaveable { mutableStateOf(false) }
     var newPlaylistTitle by remember { mutableStateOf("") }
+
+    if (showDownloadInbox) {
+        AlertDialog(
+            onDismissRequest = { showDownloadInbox = false },
+            containerColor = NexaColors.SurfaceHigh,
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Download, contentDescription = null, tint = NexaColors.Primary)
+                    Spacer(Modifier.width(10.dp))
+                    Text("Unduhan", color = NexaColors.TextPrimary)
+                    Spacer(Modifier.weight(1f))
+                    if (downloadProgress.any { it.totalBytes == -2L }) {
+                        TextButton(onClick = onClearFailedDownloadHistory) {
+                            Text("Bersihkan", color = NexaColors.Primary)
+                        }
+                    }
+                }
+            },
+            text = {
+                if (downloadProgress.isEmpty()) {
+                    Text("Tidak ada unduhan yang sedang berjalan.", color = NexaColors.TextSecondary)
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        downloadProgress.forEach { task ->
+                            GlassCard(shape = RoundedCornerShape(14.dp), backgroundAlpha = 0.4f) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                task.song.title,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = NexaColors.TextPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                when {
+                                                    task.totalBytes == -2L -> "Unduhan gagal"
+                                                    task.totalBytes > 0L -> "${(task.progress * 100).toInt()}% • ${formatDownloadSize(task.downloadedBytes)} / ${formatDownloadSize(task.totalBytes)}"
+                                                    task.downloadedBytes > 0L -> "${formatDownloadSize(task.downloadedBytes)} • Mengunduh"
+                                                    else -> "Menyiapkan unduhan…"
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = NexaColors.TextSecondary
+                                            )
+                                        }
+                                        if (task.totalBytes == -2L) {
+                                            IconButton(
+                                                onClick = { onDismissFailedDownload(task.song.id) },
+                                                modifier = Modifier.size(36.dp)
+                                            ) {
+                                                Icon(Icons.Rounded.DeleteOutline, "Hapus riwayat", tint = NexaColors.TextSecondary)
+                                            }
+                                        }
+                                    }
+                                    if (task.totalBytes != -2L) {
+                                        LinearProgressIndicator(
+                                            progress = { task.progress },
+                                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(5.dp),
+                                            color = NexaColors.Primary,
+                                            trackColor = NexaColors.GlassBorder
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDownloadInbox = false }) {
+                    Text("Tutup", color = NexaColors.Primary)
+                }
+            }
+        )
+    }
 
     if (showCreateDialog) {
         AlertDialog(
@@ -193,6 +278,18 @@ fun LibraryScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(
+                        onClick = { showDownloadInbox = true },
+                        modifier = Modifier.size(48.dp).clip(CircleShape)
+                            .background(NexaColors.GlassStrong)
+                            .testTag("download_inbox_button")
+                    ) {
+                        Icon(
+                            Icons.Rounded.Download,
+                            contentDescription = "Info unduhan",
+                            tint = if (downloadProgress.isNotEmpty()) NexaColors.Primary else NexaColors.TextSecondary
+                        )
+                    }
                     if (onYouTubeAccountClick != null) {
                         IconButton(
                             onClick = onYouTubeAccountClick,
@@ -497,73 +594,6 @@ fun LibraryScreen(
                     }
     
                     LibraryTab.OFFLINE -> {
-                        if (downloadProgress.isNotEmpty()) {
-                            item(key = "offline_downloads_header") {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Unduhan",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = NexaColors.TextPrimary,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    if (downloadProgress.any { it.totalBytes == -2L }) {
-                                        TextButton(onClick = onClearFailedDownloadHistory) {
-                                            Text("Bersihkan riwayat", color = NexaColors.Primary)
-                                        }
-                                    }
-                                }
-                            }
-                            items(downloadProgress, key = { "download_" + it.song.id }) { task ->
-                                GlassCard(shape = RoundedCornerShape(18.dp), backgroundAlpha = 0.45f) {
-                                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
-                                        Text(
-                                            text = task.song.title,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = NexaColors.TextPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = when {
-                                                task.totalBytes == -2L -> "Unduhan gagal"
-                                                task.totalBytes > 0L -> "${(task.progress * 100).toInt()}% • ${formatDownloadSize(task.downloadedBytes)} / ${formatDownloadSize(task.totalBytes)}"
-                                                task.downloadedBytes > 0L -> "${formatDownloadSize(task.downloadedBytes)} • Mengunduh"
-                                                else -> "Menyiapkan unduhan…"
-                                            },
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = NexaColors.TextSecondary,
-                                            modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
-                                        )
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            LinearProgressIndicator(
-                                                progress = { task.progress },
-                                                modifier = Modifier.weight(1f).height(5.dp),
-                                                color = NexaColors.Primary,
-                                                trackColor = NexaColors.GlassBorder
-                                            )
-                                            if (task.totalBytes == -2L) {
-                                                IconButton(
-                                                    onClick = { onDismissFailedDownload(task.song.id) },
-                                                    modifier = Modifier.size(34.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.DeleteOutline,
-                                                        contentDescription = "Hapus riwayat unduhan",
-                                                        tint = NexaColors.TextSecondary
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
                         if (offlineSongs.isEmpty()) {
                             item(key = "empty_offline") {
                                 EmptyStateCard(
