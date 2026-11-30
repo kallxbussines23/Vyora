@@ -15,7 +15,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -49,9 +49,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,7 +62,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -77,6 +81,50 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
+
+
+private fun applyPosterBrush(
+    source: Bitmap,
+    mask: Bitmap,
+    centerX: Float,
+    centerY: Float,
+    radius: Float,
+    add: Boolean
+): Bitmap {
+    val output = if (mask.isMutable) mask else mask.copy(Bitmap.Config.ARGB_8888, true)
+    val safeRadius = radius.coerceIn(18f, 180f)
+    val left = (centerX - safeRadius).toInt().coerceAtLeast(0)
+    val top = (centerY - safeRadius).toInt().coerceAtLeast(0)
+    val right = (centerX + safeRadius).toInt().coerceAtMost(source.width - 1)
+    val bottom = (centerY + safeRadius).toInt().coerceAtMost(source.height - 1)
+    val regionWidth = (right - left + 1).coerceAtLeast(1)
+    val regionHeight = (bottom - top + 1).coerceAtLeast(1)
+    val sourcePixels = IntArray(regionWidth * regionHeight)
+    val maskPixels = IntArray(regionWidth * regionHeight)
+    source.getPixels(sourcePixels, 0, regionWidth, left, top, regionWidth, regionHeight)
+    output.getPixels(maskPixels, 0, regionWidth, left, top, regionWidth, regionHeight)
+    val hardRadius = safeRadius * 0.72f
+    for (y in 0 until regionHeight) {
+        val py = top + y + 0.5f
+        for (x in 0 until regionWidth) {
+            val px = left + x + 0.5f
+            val dx = px - centerX
+            val dy = py - centerY
+            val distance = sqrt(dx * dx + dy * dy)
+            if (distance > safeRadius) continue
+            val fade = ((safeRadius - distance) / (safeRadius - hardRadius)).coerceIn(0f, 1f)
+            val eased = fade * fade * (3f - 2f * fade)
+            val requestedAlpha = (eased * 255f).toInt()
+            val currentAlpha = (maskPixels[y * regionWidth + x] ushr 24) and 255
+            val nextAlpha = if (add) maxOf(currentAlpha, requestedAlpha) else minOf(currentAlpha, 255 - requestedAlpha)
+            maskPixels[y * regionWidth + x] =
+                (sourcePixels[y * regionWidth + x] and 0x00FFFFFF) or (nextAlpha shl 24)
+        }
+    }
+    output.setPixels(maskPixels, 0, regionWidth, left, top, regionWidth, regionHeight)
+    return output
+}
 
 private fun decodePosterPhoto(context: android.content.Context, uri: Uri): Bitmap? {
     return try {
@@ -127,6 +175,13 @@ fun PosterMakerScreen(
     val scope = rememberCoroutineScope()
     var photo by remember { mutableStateOf<Bitmap?>(null) }
     var foreground by remember { mutableStateOf<Bitmap?>(null) }
+    var foregroundRevision by remember { mutableIntStateOf(0) }
+    var brushMode by remember { mutableStateOf(false) }
+    var brushAddMode by remember { mutableStateOf(true) }
+    var brushSize by remember { mutableFloatStateOf(72f) }
+    var usedFallbackSegmentation by remember { mutableStateOf(false) }
+    val posterCovers = remember { mutableStateMapOf<String, Bitmap?>() }
+    var isLoadingCovers by remember { mutableStateOf(false) }
     var isSegmenting by remember { mutableStateOf(false) }
     var selectedPlaylist by remember { mutableStateOf<Playlist?>(null) }
     val selectedSongs = remember { mutableStateListOf<Song>() }
@@ -150,17 +205,40 @@ fun PosterMakerScreen(
             }
             photo = decoded
             foreground = null
+            foregroundRevision++
+            brushMode = false
+            usedFallbackSegmentation = false
             photoError = if (decoded == null) "Foto tidak bisa dibaca. Coba pilih JPG atau PNG lain." else null
             isLoadingPhoto = false
             if (decoded != null) {
                 isSegmenting = true
-                foreground = withContext(Dispatchers.Default) { extractPersonForeground(context, decoded) }
+                val objectCutout = PosterObjectSegmenter.extractForeground(context, decoded)
+                foreground = objectCutout ?: withContext(Dispatchers.Default) {
+                    usedFallbackSegmentation = true
+                    extractPersonForeground(context, decoded)
+                }
                 isSegmenting = false
+                foregroundRevision++
             }
             panX = 0f
             panY = 0f
         }
     }
+    LaunchedEffect(selectedSongs.map { it.id to it.thumbnailUrl }) {
+        val songsToLoad = selectedSongs.toList()
+        posterCovers.clear()
+        if (songsToLoad.isNotEmpty()) {
+            isLoadingCovers = true
+            val loaded = withContext(Dispatchers.IO) {
+                songsToLoad.associate { song -> song.id to downloadPosterCover(song.thumbnailUrl) }
+            }
+            posterCovers.putAll(loaded)
+            isLoadingCovers = false
+        } else {
+            isLoadingCovers = false
+        }
+    }
+
     val savePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("image/png")
     ) { uri: Uri? ->
@@ -231,38 +309,49 @@ fun PosterMakerScreen(
                         Box(
                             modifier = Modifier.fillMaxWidth().aspectRatio(posterRatio)
                                 .clip(RoundedCornerShape(12.dp))
-                                .pointerInput(photo) {
+                                .pointerInput(photo, brushMode, brushAddMode, brushSize, fitPhoto, posterRatio) {
                                     detectDragGestures { change, drag ->
                                         change.consume()
-                                        panX = (panX + drag.x / size.width * 2f).coerceIn(-1f, 1f)
-                                        panY = (panY + drag.y / size.height * 2f).coerceIn(-1f, 1f)
+                                        val currentPhoto = photo
+                                        if (brushMode && currentPhoto != null && foreground != null) {
+                                            val imageRect = PosterCanvasRenderer.photoDestination(
+                                                size.width.toFloat(), size.height.toFloat(),
+                                                currentPhoto.width, currentPhoto.height, fitPhoto, panX, panY
+                                            )
+                                            val point = change.position
+                                            if (imageRect.contains(point.x, point.y)) {
+                                                val sourceX = ((point.x - imageRect.left) / imageRect.width())
+                                                    .coerceIn(0f, 1f) * (currentPhoto.width - 1)
+                                                val sourceY = ((point.y - imageRect.top) / imageRect.height())
+                                                    .coerceIn(0f, 1f) * (currentPhoto.height - 1)
+                                                foreground = applyPosterBrush(
+                                                    currentPhoto, foreground!!, sourceX, sourceY, brushSize, brushAddMode
+                                                )
+                                                foregroundRevision++
+                                            }
+                                        } else if (!brushMode) {
+                                            panX = (panX + drag.x / size.width * 2f).coerceIn(-1f, 1f)
+                                            panY = (panY + drag.y / size.height * 2f).coerceIn(-1f, 1f)
+                                        }
                                     }
                                 }
                         ) {
-                            Image(
-                                bitmap = photo!!.asImageBitmap(),
-                                contentDescription = "Pratinjau foto poster",
-                                contentScale = if (fitPhoto) ContentScale.Fit else ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize().graphicsLayer {
-                                    translationX = panX * size.width * 0.18f
-                                    translationY = panY * size.height * 0.18f
-                                }
+                            PosterPreviewCanvas(
+                                source = photo,
+                                songs = selectedSongs.toList(),
+                                covers = posterCovers.toMap(),
+                                foreground = foreground,
+                                panX = panX,
+                                panY = panY,
+                                posterRatio = posterRatio,
+                                fitPhoto = fitPhoto,
+                                coverScale = coverScale,
+                                frontSongIds = frontSongIds.toSet(),
+                                foregroundRevision = foregroundRevision,
+                                modifier = Modifier.fillMaxSize()
                             )
-                            PosterPreviewOverlay(selectedSongs.toList(), coverScale, frontSongIds.toSet(), drawFront = false)
-                            foreground?.let { cutout ->
-                                Image(
-                                    bitmap = cutout.asImageBitmap(),
-                                    contentDescription = "Objek utama di lapisan depan",
-                                    contentScale = if (fitPhoto) ContentScale.Fit else ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize().graphicsLayer {
-                                        translationX = panX * size.width * 0.18f
-                                        translationY = panY * size.height * 0.18f
-                                    }
-                                )
-                            }
-                            PosterPreviewOverlay(selectedSongs.toList(), coverScale, frontSongIds.toSet(), drawFront = true, drawBrand = false)
                             Text(
-                                if (isSegmenting) "Memisahkan objek dari background…" else if (foreground != null) "Layer kartu bisa diatur per lagu" else "Objek belum terdeteksi — semua kartu di atas foto",
+                                if (isSegmenting) "Menyiapkan pemotongan objek…" else if (brushMode) "Kuas aktif" else if (foreground != null && usedFallbackSegmentation) "Mode cadangan manusia aktif · model objek belum tersedia" else if (foreground != null) "Objek terpisah · layer kartu bisa diatur" else "Objek belum terdeteksi — semua kartu di atas foto",
                                 color = androidx.compose.ui.graphics.Color.White,
                                 fontSize = 10.sp,
                                 modifier = Modifier.align(Alignment.BottomCenter)
@@ -389,6 +478,54 @@ fun PosterMakerScreen(
                 }
             }
             item {
+                if (photo != null && foreground != null) {
+                    Text("Perbaiki potongan objek", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Text("Kuas bekerja langsung pada foto asli. Tambah bagian yang hilang atau hapus background yang masih tertinggal.", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { brushMode = !brushMode },
+                            colors = ButtonDefaults.buttonColors(containerColor = if (brushMode) NexaColors.Primary else NexaColors.SurfaceHigh),
+                            modifier = Modifier.weight(1f)
+                        ) { Text(if (brushMode) "Kuas aktif" else "Aktifkan kuas") }
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    isSegmenting = true
+                                    val currentPhoto = photo
+                                    if (currentPhoto != null) {
+                                        val reset = PosterObjectSegmenter.extractForeground(context, currentPhoto)
+                                            ?: withContext(Dispatchers.Default) { extractPersonForeground(context, currentPhoto) }
+                                        foreground = reset
+                                        foregroundRevision++
+                                    }
+                                    brushMode = false
+                                    isSegmenting = false
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = NexaColors.SurfaceHigh)
+                        ) { Text("Ulangi AI") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { brushAddMode = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = if (brushAddMode) NexaColors.Primary else NexaColors.SurfaceHigh),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Tambah") }
+                        Button(
+                            onClick = { brushAddMode = false },
+                            colors = ButtonDefaults.buttonColors(containerColor = if (!brushAddMode) NexaColors.Primary else NexaColors.SurfaceHigh),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Hapus") }
+                    }
+                    Text("Ukuran kuas · ${brushSize.toInt()} px", color = NexaColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
+                    Slider(value = brushSize, onValueChange = { brushSize = it }, valueRange = 18f..180f)
+                    Text(
+                        if (brushMode) "Seret jari pada objek di pratinjau untuk mengoreksi mask." else "Aktifkan kuas untuk mengedit mask tanpa menggeser foto.",
+                        color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+            item {
                 if (photo != null) {
                     Text("Ukuran cover", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                     Text("Atur besar atau kecil semua kartu musik.", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
@@ -457,280 +594,61 @@ fun PosterMakerScreen(
                         if (source != null && songs.isNotEmpty()) {
                             scope.launch {
                                 isSaving = true
-                                val covers = withContext(Dispatchers.IO) { songs.associate { it.id to downloadPosterCover(it.thumbnailUrl) } }
-                                val poster = withContext(Dispatchers.Default) { renderVyoraPoster(source, songs, panX, panY, covers, foreground, posterRatio, fitPhoto, coverScale, frontSongIds.toSet()) }
+                                val poster = withContext(Dispatchers.Default) {
+                                    PosterCanvasRenderer.render(source, songs, panX, panY, posterCovers.toMap(), foreground, posterRatio, fitPhoto, coverScale, frontSongIds.toSet())
+                                }
                                 pendingExport = poster
                                 isSaving = false
                                 savePicker.launch("Vyora-Music-Poster.png")
                             }
                         }
                     },
-                    enabled = photo != null && selectedSongs.isNotEmpty() && !isSaving,
+                    enabled = photo != null && selectedSongs.isNotEmpty() && !isSaving && !isLoadingCovers,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = NexaColors.Primary)
                 ) {
                     if (isSaving) CircularProgressIndicator(Modifier.size(18.dp), color = NexaColors.OnPrimary, strokeWidth = 2.dp)
                     else Icon(Icons.Rounded.SaveAlt, null)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (isSaving) "Menyimpan…" else "Ekspor poster")
+                    Text(if (isSaving) "Menyimpan…" else if (isLoadingCovers) "Memuat cover…" else "Ekspor poster")
                 }
             }
         }
     }
 }
+
 
 @Composable
-private fun PosterPreviewOverlay(songs: List<Song>, coverScale: Float, frontSongIds: Set<String>, drawFront: Boolean, drawBrand: Boolean = true) {
-    Box(
-        Modifier.fillMaxSize().then(
-            if (drawBrand) Modifier.background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(
-                        androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.03f),
-                        androidx.compose.ui.graphics.Color.Transparent,
-                        androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.70f)
-                    )
-                )
-            ) else Modifier
-        )
-    ) {
-        // Four independent slots: two above and two below.
-        val placements = listOf(
-            Modifier.align(Alignment.TopStart).padding(start = 7.dp, top = 42.dp),
-            Modifier.align(Alignment.TopEnd).padding(end = 7.dp, top = 42.dp),
-            Modifier.align(Alignment.BottomStart).padding(start = 7.dp, bottom = 12.dp),
-            Modifier.align(Alignment.BottomEnd).padding(end = 7.dp, bottom = 12.dp)
-        )
-        songs.take(4).forEachIndexed { index, song ->
-            if ((song.id in frontSongIds) != drawFront) return@forEachIndexed
-            Column(
-                modifier = placements[index].fillMaxWidth(0.455f)
-                    .graphicsLayer {
-                        scaleX = coverScale
-                        scaleY = coverScale
-                        rotationX = when (index) { 0 -> 7f; 1 -> -6f; 2 -> -5f; else -> 6f }
-                        rotationY = when (index) { 0 -> -9f; 1 -> 8f; 2 -> 7f; else -> -8f }
-                        cameraDistance = 18f * density
-                        rotationZ = when (index) { 0 -> -5f; 1 -> 4f; 2 -> 3f; else -> -4f }
-                        shadowElevation = 22f
-                    }
-                    .clip(RoundedCornerShape(17.dp))
-                    .background(androidx.compose.ui.graphics.Color(0xD9141720))
-                    .padding(7.dp)
-            ) {
-                Box(
-                    Modifier.fillMaxWidth().height(82.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(androidx.compose.ui.graphics.Color(0xFF303440))
-                ) {
-                    NexaArtwork(
-                        url = song.thumbnailUrl,
-                        contentDescription = song.title,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    Text(
-                        "VYORA",
-                        color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f),
-                        fontSize = 6.sp,
-                        letterSpacing = 1.5.sp,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
-                    )
-                }
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("♪ Vyora", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.52f), fontSize = 6.sp)
-                        Text(song.title, color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 9.sp)
-                        Text(song.artist, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.68f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 7.sp)
-                    }
-                    Text("♡", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.82f), fontSize = 16.sp)
-                }
-                Box(
-                    Modifier.fillMaxWidth().padding(top = 7.dp).height(2.dp)
-                        .clip(CircleShape).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.24f))
-                ) {
-                    Box(Modifier.fillMaxWidth(0.38f).height(2.dp).background(androidx.compose.ui.graphics.Color.White))
-                }
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 1.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("−:−", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f), fontSize = 6.sp)
-                    Text("◀   Ⅱ   ▶", color = androidx.compose.ui.graphics.Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                    Text("−:−", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f), fontSize = 6.sp)
-                }
-            }
-        }
-        if (drawBrand) Text(
-            "VYORA",
-            modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
-            color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f),
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 3.sp
-        )
-    }
-}
-
-private fun renderVyoraPoster(
-    source: Bitmap,
+private fun PosterPreviewCanvas(
+    source: Bitmap?,
     songs: List<Song>,
-    panX: Float,
-    panY: Float,
     covers: Map<String, Bitmap?>,
     foreground: Bitmap?,
+    panX: Float,
+    panY: Float,
     posterRatio: Float,
     fitPhoto: Boolean,
     coverScale: Float,
-    frontSongIds: Set<String>
-): Bitmap {
-    val width = 1080
-    val height = (width / posterRatio.coerceIn(0.5625f, 1f)).toInt().coerceIn(1080, 1920)
-    val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val canvas = AndroidCanvas(output)
-    canvas.drawColor(AndroidColor.BLACK)
-
-    val scale = if (fitPhoto) min(width.toFloat() / source.width, height.toFloat() / source.height)
-        else max(width.toFloat() / source.width, height.toFloat() / source.height)
-    val drawWidth = source.width * scale
-    val drawHeight = source.height * scale
-    val extraX = max(0f, drawWidth - width)
-    val extraY = max(0f, drawHeight - height)
-    val left = (width - drawWidth) / 2f - panX * extraX * 0.45f
-    val top = (height - drawHeight) / 2f - panY * extraY * 0.45f
-    canvas.drawBitmap(source, null, RectF(left, top, left + drawWidth, top + drawHeight), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-
-    val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = android.graphics.LinearGradient(
-            0f, height * 0.42f, 0f, height.toFloat(),
-            intArrayOf(0x08000000, 0x55000000, 0xC9000000.toInt()),
-            floatArrayOf(0f, 0.48f, 1f), android.graphics.Shader.TileMode.CLAMP
-        )
-    }
-    canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), shade)
-
-    val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.WHITE; textSize = 34f
-        typeface = Typeface.create("sans-serif", Typeface.BOLD); letterSpacing = 5f
-        setShadowLayer(10f, 0f, 3f, 0x99000000.toInt())
-    }
-    canvas.drawText("VYORA", 58f, 92f, brandPaint)
-
-    // Tall floating player cards: large artwork first, then metadata and full controls.
-    // Balanced 2x2 grid with a clear gutter; cards never collide.
-    val layouts = listOf(
-        RectF(48f, 270f, 510f, 790f),
-        RectF(570f, 270f, 1032f, 790f),
-        RectF(48f, 890f, 510f, 1410f),
-        RectF(570f, 890f, 1032f, 1410f)
-    )
-    val white = AndroidColor.WHITE
-    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = white; textSize = 27f; typeface = Typeface.create("sans-serif", Typeface.BOLD)
-    }
-    val artistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD0D2DA.toInt(); textSize = 20f }
-    val tinyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99FFFFFF.toInt(); textSize = 16f }
-    val controlPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFF4F4F7.toInt(); textSize = 34f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    }
-    val cardCanvasScale = (height.toFloat() / 1680f) * coverScale
-    listOf(false, true).forEach { drawFront ->
-        if (drawFront && foreground != null) {
-            canvas.drawBitmap(foreground, null, RectF(left, top, left + drawWidth, top + drawHeight), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    frontSongIds: Set<String>,
+    foregroundRevision: Int,
+    modifier: Modifier = Modifier
+) {
+    if (foregroundRevision < 0) return
+    Canvas(modifier = modifier) {
+        drawIntoCanvas { composeCanvas ->
+            PosterCanvasRenderer.draw(
+                composeCanvas.nativeCanvas, size.width, size.height, source, songs, covers,
+                foreground, panX, panY, posterRatio, fitPhoto, coverScale, frontSongIds
+            )
         }
-        canvas.save()
-        canvas.scale(cardCanvasScale, cardCanvasScale)
-        songs.take(4).forEachIndexed { index, song ->
-            if ((song.id in frontSongIds) == drawFront) {
-                val r = layouts[index]
-                canvas.save()
-                val camera = android.graphics.Camera()
-                val matrix = android.graphics.Matrix()
-                camera.save()
-                camera.rotateX(when (index) { 0 -> 7f; 1 -> -6f; 2 -> -5f; else -> 6f })
-                camera.rotateY(when (index) { 0 -> -9f; 1 -> 8f; 2 -> 7f; else -> -8f })
-                camera.getMatrix(matrix)
-                camera.restore()
-                matrix.preTranslate(-r.centerX(), -r.centerY())
-                matrix.postTranslate(r.centerX(), r.centerY())
-                canvas.concat(matrix)
-                canvas.rotate(when (index) { 0 -> -4.5f; 1 -> 4f; 2 -> 3f; else -> -3.5f }, r.centerX(), r.centerY())
-
-        val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xD9161922.toInt()
-            setShadowLayer(32f, 0f, 18f, 0xB0000000.toInt())
-        }
-        canvas.drawRoundRect(r, 34f, 34f, cardPaint)
-        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x55FFFFFF; style = Paint.Style.STROKE; strokeWidth = 2f
-        }
-        canvas.drawRoundRect(r, 34f, 34f, borderPaint)
-
-        val art = RectF(r.left + 16f, r.top + 16f, r.right - 16f, r.top + 292f)
-        val cover = covers[song.id]
-        val artPath = android.graphics.Path().apply { addRoundRect(art, 24f, 24f, android.graphics.Path.Direction.CW) }
-        canvas.save()
-        canvas.clipPath(artPath)
-        if (cover != null) {
-            canvas.drawBitmap(cover, null, art, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        } else {
-            val fallback = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = android.graphics.LinearGradient(art.left, art.top, art.right, art.bottom, 0xFF69764A.toInt(), 0xFF222733.toInt(), android.graphics.Shader.TileMode.CLAMP)
-            }
-            canvas.drawRect(art, fallback)
-            val note = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCCFFFFFF.toInt(); textSize = 112f; textAlign = Paint.Align.CENTER }
-            canvas.drawText("♪", art.centerX(), art.centerY() + 38f, note)
-        }
-        val artShade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = android.graphics.LinearGradient(0f, art.bottom - 100f, 0f, art.bottom, 0x00000000, 0x99000000.toInt(), android.graphics.Shader.TileMode.CLAMP)
-        }
-        canvas.drawRect(art, artShade)
-        val watermark = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCCFFFFFF.toInt(); textSize = 16f; letterSpacing = 2f }
-        canvas.drawText("VYORA", art.left + 18f, art.bottom - 18f, watermark)
-        canvas.restore()
-
-        val infoY = art.bottom + 38f
-        canvas.drawText("♪  VYORA", r.left + 22f, infoY, tinyPaint)
-        canvas.drawText(song.title.take(25), r.left + 22f, infoY + 43f, titlePaint)
-        canvas.drawText(song.artist.take(32), r.left + 22f, infoY + 76f, artistPaint)
-        val heart = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xDFFFFFFF.toInt(); textSize = 43f }
-        canvas.drawText("♡", r.right - 66f, infoY + 62f, heart)
-
-        val progressY = r.bottom - 100f
-        val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF; strokeWidth = 5f; strokeCap = Paint.Cap.ROUND }
-        canvas.drawLine(r.left + 24f, progressY, r.right - 24f, progressY, progressPaint)
-        progressPaint.color = 0xFFE8E8ED.toInt()
-        canvas.drawLine(r.left + 24f, progressY, r.left + 24f + (r.width() - 48f) * 0.42f, progressY, progressPaint)
-        canvas.drawCircle(r.left + 24f + (r.width() - 48f) * 0.42f, progressY, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = white })
-        canvas.drawText("0:38", r.left + 24f, progressY + 28f, tinyPaint)
-        canvas.drawText("−:−", r.right - 62f, progressY + 28f, tinyPaint)
-
-        canvas.drawText("◀", r.left + 72f, r.bottom - 28f, controlPaint)
-        canvas.drawText("Ⅱ", r.centerX() - 18f, r.bottom - 25f, Paint(controlPaint).apply { textSize = 42f })
-        canvas.drawText("▶", r.right - 112f, r.bottom - 28f, controlPaint)
-                canvas.restore()
-            }
-        }
-        canvas.restore()
     }
-
-    val footer = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xD90A0B10.toInt() }
-    canvas.drawRect(0f, height - 58f, width.toFloat(), height.toFloat(), footer)
-    val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = white; textSize = 31f; typeface = Typeface.create("sans-serif", Typeface.BOLD)
-    }
-    canvas.drawText("◉  Vyora", 58f, height - 18f, footerPaint)
-    return output
 }
 
 
 private fun downloadPosterCover(url: String): Bitmap? {
     if (url.isBlank()) return null
     return try {
-        val connection = java.net.URL(url).openConnection().apply { connectTimeout = 5000; readTimeout = 5000 }
+        val connection = java.net.URL(url).openConnection().apply { connectTimeout = 8000; readTimeout = 8000 }
         connection.getInputStream().use { BitmapFactory.decodeStream(it) }
     } catch (_: Exception) { null }
 }
