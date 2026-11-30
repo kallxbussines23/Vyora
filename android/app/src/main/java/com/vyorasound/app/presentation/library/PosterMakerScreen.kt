@@ -74,28 +74,36 @@ import kotlin.math.min
 
 private fun decodePosterPhoto(context: android.content.Context, uri: Uri): Bitmap? {
     return try {
-        // Read dimensions first, then decode a bounded bitmap. Never load the camera original
-        // at full resolution into Compose's preview canvas.
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, bounds)
-        } ?: return null
-
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-
-        val maxDimension = 2048
-        var sampleSize = 1
-        while (bounds.outWidth / sampleSize > maxDimension ||
-            bounds.outHeight / sampleSize > maxDimension) {
-            sampleSize *= 2
-        }
-
-        val options = BitmapFactory.Options().apply {
-            inSampleSize = sampleSize
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        context.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, options)
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            val source = android.graphics.ImageDecoder.createSource(context.contentResolver, uri)
+            android.graphics.ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                val width = info.size.width
+                val height = info.size.height
+                val maxDimension = 2048
+                val ratio = minOf(1f, maxDimension.toFloat() / maxOf(width, height))
+                decoder.setTargetSize(
+                    (width * ratio).toInt().coerceAtLeast(1),
+                    (height * ratio).toInt().coerceAtLeast(1)
+                )
+                decoder.isMutableRequired = true
+            }
+        } else {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            } ?: return null
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sampleSize = 1
+            while (bounds.outWidth / sampleSize > 2048 || bounds.outHeight / sampleSize > 2048) {
+                sampleSize *= 2
+            }
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, options)
+            }
         }
     } catch (_: OutOfMemoryError) {
         null
@@ -117,14 +125,18 @@ fun PosterMakerScreen(
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }
     var isSaving by remember { mutableStateOf(false) }
-    var pendingExport by remember { mutableStateOf<Bitmap?>(null) }
+    var pendingExport by remember { mutableStateOf<Bitmap?>(null) }\n    var photoError by remember { mutableStateOf<String?>(null) }\n    var isLoadingPhoto by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) scope.launch {
+            isLoadingPhoto = true
+            photoError = null
             val decoded = withContext(Dispatchers.IO) {
                 decodePosterPhoto(context, uri)
             }
             photo = decoded
+            photoError = if (decoded == null) "Foto tidak bisa dibaca. Coba pilih JPG atau PNG lain." else null
+            isLoadingPhoto = false
             panX = 0f
             panY = 0f
         }
@@ -166,7 +178,7 @@ fun PosterMakerScreen(
 
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 18.dp, top = 8.dp, end = 18.dp, bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
@@ -177,7 +189,16 @@ fun PosterMakerScreen(
                         .background(NexaColors.SurfaceHigh)
                         .padding(14.dp)
                 ) {
-                    if (photo == null) {
+                    if (isLoadingPhoto) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().height(110.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator(color = NexaColors.Primary)
+                            Text("Memuat foto…", color = NexaColors.TextSecondary)
+                        }
+                    } else if (photo == null) {
                         Column(
                             modifier = Modifier.fillMaxWidth().height(110.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -229,6 +250,10 @@ fun PosterMakerScreen(
                         Spacer(Modifier.width(6.dp))
                         Text(if (photo == null) "Pilih foto" else "Ganti foto")
                     }
+                }
+                if (photoError != null) {
+                    Text(photoError!!, color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 8.dp))
                 }
             }
 
@@ -314,26 +339,26 @@ fun PosterMakerScreen(
                     Text("Vertikal", color = NexaColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
                     Slider(value = panY, onValueChange = { panY = it }, valueRange = -1f..1f)
                 }
-            }
-        }
-
-        Button(
-            onClick = {
-                val source = photo
-                val song = selectedSong
-                if (source != null && song != null) {
-                    pendingExport = renderVyoraPoster(source, song, panX, panY)
-                    savePicker.launch("Vyora-Poster-${song.title.replace(Regex("[^A-Za-z0-9_-]"), "_")}.png")
+            item {
+                Button(
+                    onClick = {
+                        val source = photo
+                        val song = selectedSong
+                        if (source != null && song != null) {
+                            pendingExport = renderVyoraPoster(source, song, panX, panY)
+                            savePicker.launch("Vyora-Poster-${song.title.replace(Regex("[^A-Za-z0-9_-]"), "_")}.png")
+                        }
+                    },
+                    enabled = photo != null && selectedSong != null && !isSaving,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = NexaColors.Primary)
+                ) {
+                    if (isSaving) CircularProgressIndicator(Modifier.size(18.dp), color = NexaColors.OnPrimary, strokeWidth = 2.dp)
+                    else Icon(Icons.Rounded.SaveAlt, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (isSaving) "Menyimpan…" else "Ekspor poster")
                 }
-            },
-            enabled = photo != null && selectedSong != null && !isSaving,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp).height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = NexaColors.Primary)
-        ) {
-            if (isSaving) CircularProgressIndicator(Modifier.size(18.dp), color = NexaColors.OnPrimary, strokeWidth = 2.dp)
-            else Icon(Icons.Rounded.SaveAlt, null)
-            Spacer(Modifier.width(8.dp))
-            Text(if (isSaving) "Menyimpan…" else "Ekspor poster")
+            }
         }
     }
 }
