@@ -281,10 +281,6 @@ fun NowPlayingScreen(
                 Spacer(Modifier.width(8.dp))
             }
 
-            Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                NowPlayingLyricsPreview(song = song, positionMs = playerState.positionMs)
-            }
-
             val durationMs = playerState.durationMs.coerceAtLeast(1L)
             var isDragging by remember { mutableStateOf(false) }
             var dragFraction by remember { mutableFloatStateOf(0f) }
