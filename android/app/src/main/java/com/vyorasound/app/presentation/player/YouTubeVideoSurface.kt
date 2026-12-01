@@ -30,6 +30,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
+private const val VIDEO_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36"
+
 @OptIn(UnstableApi::class)
 @Composable
 fun YouTubeVideoSurface(
@@ -43,7 +45,7 @@ fun YouTubeVideoSurface(
     val context = LocalContext.current
     val player = remember(context) {
         val dataSource = DefaultHttpDataSource.Factory()
-            .setUserAgent(com.vyorasound.app.repository.NewPipeRuntime.USER_AGENT)
+            .setUserAgent(VIDEO_USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSource))
