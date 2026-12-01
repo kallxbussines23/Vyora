@@ -35,6 +35,7 @@ class VyoraDataStore(
         val SHUFFLE_ENABLED = booleanPreferencesKey("shuffle_enabled")
         val REPEAT_MODE = stringPreferencesKey("repeat_mode")
         val TASTE_SETUP_DONE = booleanPreferencesKey("taste_setup_done")
+        val PROFILE_NAME = stringPreferencesKey("profile_name")
         val PREFERRED_GENRES = stringPreferencesKey("preferred_genres_json")
         val PREFERRED_ARTISTS = stringPreferencesKey("preferred_artists_json")
         val TOTAL_LISTENING_MS = longPreferencesKey("total_listening_ms")
@@ -85,6 +86,7 @@ class VyoraDataStore(
         prefs[Keys.SHUFFLE_ENABLED] ?: false
     }
 
+    val profileNameFlow: Flow<String> = context.vyoraDataStore.data.map { it[Keys.PROFILE_NAME].orEmpty() }
     val tasteSetupDoneFlow: Flow<Boolean> = context.vyoraDataStore.data.map { it[Keys.TASTE_SETUP_DONE] ?: false }
     val preferredGenresFlow: Flow<List<String>> = context.vyoraDataStore.data.map { decodeList(it[Keys.PREFERRED_GENRES], stringListAdapter) }
     val preferredArtistsFlow: Flow<List<String>> = context.vyoraDataStore.data.map { decodeList(it[Keys.PREFERRED_ARTISTS], stringListAdapter) }
@@ -139,8 +141,9 @@ class VyoraDataStore(
         }
     }
 
-    suspend fun saveMusicTaste(genres: List<String>, artists: List<String>) {
+    suspend fun saveMusicTaste(name: String, genres: List<String>, artists: List<String>) {
         context.vyoraDataStore.edit { prefs ->
+            prefs[Keys.PROFILE_NAME] = name.trim().take(40)
             prefs[Keys.PREFERRED_GENRES] = stringListAdapter.toJson(genres.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(12))
             prefs[Keys.PREFERRED_ARTISTS] = stringListAdapter.toJson(artists.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(20))
             prefs[Keys.TASTE_SETUP_DONE] = true
