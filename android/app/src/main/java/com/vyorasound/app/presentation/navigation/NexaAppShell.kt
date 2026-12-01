@@ -107,7 +107,8 @@ import com.vyorasound.app.presentation.home.HomeViewModel
 import com.vyorasound.app.presentation.library.LibraryScreen
 import com.vyorasound.app.presentation.library.LibraryViewModel
 import com.vyorasound.app.presentation.player.NowPlayingScreen
-import com.vyorasound.app.presentation.profile.MusicTasteDialog
+import com.vyorasound.app.presentation.profile.MusicTasteOnboardingScreen
+import com.vyorasound.app.presentation.profile.ProfileScreen
 import com.vyorasound.app.presentation.search.SearchScreen
 import com.vyorasound.app.presentation.search.SearchViewModel
 import com.vyorasound.app.presentation.theme.NexaAmbientBackground
@@ -117,6 +118,7 @@ import kotlinx.coroutines.delay
 
 object NexaRoutes {
     const val DETAIL = "detail/{type}/{id}?title={title}&params={params}"
+    const val PROFILE = "profile"
 
     fun detailRoute(
         type: String,
@@ -142,6 +144,7 @@ fun NexaAppShell(container: AppContainer) {
     val downloadProgress by container.playerController.downloadProgress.collectAsStateWithLifecycle()
     val savedPlaylists by container.libraryRepository.savedPlaylists.collectAsStateWithLifecycle(initialValue = emptyList())
     val likedSongs by container.libraryRepository.likedSongs.collectAsStateWithLifecycle(initialValue = emptyList())
+    val recentlyPlayed by container.libraryRepository.recentlyPlayed.collectAsStateWithLifecycle(initialValue = emptyList())
     val tasteSetupDone by container.dataStore.tasteSetupDoneFlow.collectAsStateWithLifecycle(initialValue = true)
     val preferredGenres by container.dataStore.preferredGenresFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val preferredArtists by container.dataStore.preferredArtistsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -152,7 +155,6 @@ fun NexaAppShell(container: AppContainer) {
     var nowPlayingOpen by remember { mutableStateOf(false) }
     var songForPlaylistSheet by remember { mutableStateOf<Song?>(null) }
     var showYouTubeSignIn by remember { mutableStateOf(false) }
-    var showProfileDialog by remember { mutableStateOf(false) }
     var showTasteOnboarding by remember { mutableStateOf(false) }
     var showVyoraIntro by remember { mutableStateOf(true) }
     var scrollPulse by remember { mutableIntStateOf(0) }
@@ -209,6 +211,15 @@ fun NexaAppShell(container: AppContainer) {
     LaunchedEffect(preferredGenres, preferredArtists) {
         homeViewModel.setMusicTaste(preferredGenres, preferredArtists)
         exploreViewModel.setMusicTaste(preferredGenres, preferredArtists)
+    }
+
+    val onSaveMusicTaste: (List<String>, List<String>) -> Unit = { genres, artists ->
+        scope.launch {
+            container.dataStore.saveMusicTaste(genres, artists)
+            homeViewModel.loadHome(isRefresh = true)
+            exploreViewModel.loadExplore(isRefresh = true)
+            showTasteOnboarding = false
+        }
     }
 
     val onPlaySong: (Song, List<Song>?) -> Unit = { song, queue ->
@@ -340,7 +351,20 @@ fun NexaAppShell(container: AppContainer) {
                         onDeleteOfflineSong = container.playerController::deleteOfflineSong,
                         onDismissFailedDownload = container.playerController::dismissFailedDownload,
                         onClearFailedDownloadHistory = container.playerController::clearFailedDownloadHistory,
-                        onProfileClick = { showProfileDialog = true }
+                        onProfileClick = { navController.navigate(NexaRoutes.PROFILE) { launchSingleTop = true } }
+                    )
+                }
+
+                composable(NexaRoutes.PROFILE) {
+                    ProfileScreen(
+                        totalListeningMs = totalListeningMs,
+                        totalPlays = totalPlays,
+                        preferredGenres = preferredGenres,
+                        preferredArtists = preferredArtists,
+                        recentlyPlayed = recentlyPlayed,
+                        onBack = { navController.popBackStack() },
+                        onSaveMusicTaste = onSaveMusicTaste,
+                        onPlaySong = onPlaySong
                     )
                 }
 
@@ -398,6 +422,7 @@ fun NexaAppShell(container: AppContainer) {
 
             // Normal full-width navigation by default. While music is playing and
             // the user scrolls, it smoothly contracts into the active-tab orb beside MiniPlayer.
+            if (!showTasteOnboarding && currentRoute != NexaRoutes.PROFILE) {
             AnimatedContent(
                 targetState = compactDock,
                 modifier = Modifier
@@ -461,6 +486,8 @@ fun NexaAppShell(container: AppContainer) {
                         )
                     }
                 }
+            }
+
             }
 
             AnimatedVisibility(
@@ -533,24 +560,12 @@ fun NexaAppShell(container: AppContainer) {
             }
 
 
-            if (showTasteOnboarding || showProfileDialog) {
-                MusicTasteDialog(
-                    isOnboarding = showTasteOnboarding,
+            if (showTasteOnboarding) {
+                MusicTasteOnboardingScreen(
                     initialGenres = preferredGenres,
                     initialArtists = preferredArtists,
-                    totalListeningMs = totalListeningMs,
-                    totalPlays = totalPlays,
-                    recentlyPlayed = container.libraryRepository.recentlyPlayed.collectAsStateWithLifecycle(initialValue = emptyList()).value,
-                    onSave = { genres, artists ->
-                        scope.launch {
-                            container.dataStore.saveMusicTaste(genres, artists)
-                            showTasteOnboarding = false
-                            showProfileDialog = false
-                            homeViewModel.loadHome(isRefresh = true)
-                            exploreViewModel.loadExplore(isRefresh = true)
-                        }
-                    },
-                    onDismiss = { if (!showTasteOnboarding) showProfileDialog = false }
+                    modifier = Modifier.fillMaxSize().align(Alignment.TopCenter),
+                    onSave = onSaveMusicTaste
                 )
             }
 
