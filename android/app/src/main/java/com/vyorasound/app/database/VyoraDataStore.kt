@@ -18,8 +18,20 @@ import com.vyorasound.app.presentation.theme.THEME_DEFAULT
 import com.vyorasound.app.presentation.theme.THEME_LIQUID_GLASS
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+
+data class ListeningStatEntry(
+    val monthKey: String,
+    val songId: String,
+    val title: String,
+    val artist: String,
+    val playCount: Int = 0,
+    val listeningMs: Long = 0L
+)
 
 private val Context.vyoraDataStore: DataStore<Preferences> by preferencesDataStore(name = "vyora_music_prefs")
 
@@ -43,6 +55,7 @@ class VyoraDataStore(
         val TOTAL_LISTENING_MS = longPreferencesKey("total_listening_ms")
         val TOTAL_PLAYS = intPreferencesKey("total_plays")
         val SELECTED_THEME = stringPreferencesKey("selected_theme")
+        val LISTENING_STATS = stringPreferencesKey("listening_stats_json")
     }
 
     private val songListAdapter = moshi.adapter<List<Song>>(
@@ -59,6 +72,9 @@ class VyoraDataStore(
     )
     private val stringListAdapter = moshi.adapter<List<String>>(
         Types.newParameterizedType(List::class.java, String::class.java)
+    )
+    private val listeningStatsAdapter = moshi.adapter<List<ListeningStatEntry>>(
+        Types.newParameterizedType(List::class.java, ListeningStatEntry::class.java)
     )
 
     val likedSongsFlow: Flow<List<Song>> = context.vyoraDataStore.data.map { prefs ->
@@ -99,6 +115,9 @@ class VyoraDataStore(
     val preferredArtistsFlow: Flow<List<String>> = context.vyoraDataStore.data.map { decodeList(it[Keys.PREFERRED_ARTISTS], stringListAdapter) }
     val totalListeningMsFlow: Flow<Long> = context.vyoraDataStore.data.map { it[Keys.TOTAL_LISTENING_MS] ?: 0L }
     val totalPlaysFlow: Flow<Int> = context.vyoraDataStore.data.map { it[Keys.TOTAL_PLAYS] ?: 0 }
+    val listeningStatsFlow: Flow<List<ListeningStatEntry>> = context.vyoraDataStore.data.map {
+        decodeList(it[Keys.LISTENING_STATS], listeningStatsAdapter)
+    }
 
     val repeatModeFlow: Flow<RepeatMode> = context.vyoraDataStore.data.map { prefs ->
         val raw = prefs[Keys.REPEAT_MODE]
@@ -163,13 +182,31 @@ class VyoraDataStore(
         }
     }
 
-    suspend fun addListeningTime(milliseconds: Long) {
+    suspend fun addListeningTime(milliseconds: Long, song: Song? = null) {
         if (milliseconds <= 0L) return
-        context.vyoraDataStore.edit { prefs -> prefs[Keys.TOTAL_LISTENING_MS] = (prefs[Keys.TOTAL_LISTENING_MS] ?: 0L) + milliseconds }
+        context.vyoraDataStore.edit { prefs ->
+            prefs[Keys.TOTAL_LISTENING_MS] = (prefs[Keys.TOTAL_LISTENING_MS] ?: 0L) + milliseconds
+            if (song != null) {
+                val monthKey = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
+                val current = decodeList(prefs[Keys.LISTENING_STATS], listeningStatsAdapter).toMutableList()
+                val index = current.indexOfFirst { it.monthKey == monthKey && it.songId == song.id }
+                if (index >= 0) current[index] = current[index].copy(listeningMs = current[index].listeningMs + milliseconds)
+                else current.add(ListeningStatEntry(monthKey, song.id, song.title, song.artist, listeningMs = milliseconds))
+                prefs[Keys.LISTENING_STATS] = listeningStatsAdapter.toJson(current.takeLast(3000))
+            }
+        }
     }
 
-    suspend fun recordPlay() {
-        context.vyoraDataStore.edit { prefs -> prefs[Keys.TOTAL_PLAYS] = (prefs[Keys.TOTAL_PLAYS] ?: 0) + 1 }
+    suspend fun recordPlay(song: Song) {
+        context.vyoraDataStore.edit { prefs ->
+            prefs[Keys.TOTAL_PLAYS] = (prefs[Keys.TOTAL_PLAYS] ?: 0) + 1
+            val monthKey = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
+            val current = decodeList(prefs[Keys.LISTENING_STATS], listeningStatsAdapter).toMutableList()
+            val index = current.indexOfFirst { it.monthKey == monthKey && it.songId == song.id }
+            if (index >= 0) current[index] = current[index].copy(playCount = current[index].playCount + 1)
+            else current.add(ListeningStatEntry(monthKey, song.id, song.title, song.artist, playCount = 1))
+            prefs[Keys.LISTENING_STATS] = listeningStatsAdapter.toJson(current.takeLast(3000))
+        }
     }
 
     suspend fun setShuffleEnabled(enabled: Boolean) {
