@@ -509,14 +509,12 @@ object InnerTubeJsonParser {
         }
         collect(root)
         val upNextSongs = mutableListOf<Song>()
-        var lyricsBrowseId: String? = null
         var relatedBrowseId: String? = null
         tabs.forEachIndexed { index, tab ->
             val title = tab.optString("title").lowercase()
             val endpoint = tab.optObj("endpoint") ?: tab.optObj("navigationEndpoint")
             val browseId = extractNavEndpoint(endpoint)?.browseId
             when {
-                title.contains("lyric") -> lyricsBrowseId = browseId ?: lyricsBrowseId
                 title.contains("related") -> relatedBrowseId = browseId ?: relatedBrowseId
                 index == 0 || title.contains("up next") -> {
                     val panel = tab.optObj("content")?.optObj("musicQueueRenderer")
@@ -529,7 +527,6 @@ object InnerTubeJsonParser {
         }
         return WatchNextData(
             upNextSongs = upNextSongs.distinctBy { it.id },
-            lyricsBrowseId = lyricsBrowseId,
             relatedBrowseId = relatedBrowseId
         )
     }
