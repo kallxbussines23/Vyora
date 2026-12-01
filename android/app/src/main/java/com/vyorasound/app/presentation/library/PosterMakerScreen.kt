@@ -226,6 +226,10 @@ fun PosterMakerScreen(
     var mamPromptText by remember { mutableStateOf("") }
     var mamModelReady by remember { mutableStateOf(PosterMamModelStore.isReady(context)) }
     val mamRuntimeHolder = remember { arrayOfNulls<PosterMamTextPromptRuntime>(1) }
+    var sam3ModeSelected by remember { mutableStateOf(false) }
+    var sam3PromptText by remember { mutableStateOf("") }
+    var sam3ModelReady by remember { mutableStateOf(PosterSam3ModelStore.isReady(context)) }
+    val sam3RuntimeHolder = remember { arrayOfNulls<PosterSam3TextPromptRuntime>(1) }
     var mobileSamDownloaded by remember { mutableStateOf(PosterPromptModelStore.isDownloaded(context, PosterPromptModel.MOBILE_SAM)) }
     var sam21TinyDownloaded by remember { mutableStateOf(PosterPromptModelStore.isDownloaded(context, PosterPromptModel.SAM_21_TINY)) }
     var sam21LargeDownloaded by remember { mutableStateOf(PosterPromptModelStore.isDownloaded(context, PosterPromptModel.SAM_21_HIERA_LARGE)) }
@@ -240,6 +244,8 @@ fun PosterMakerScreen(
             promptRuntimeHolder[0] = null
             runCatching { mamRuntimeHolder[0]?.close() }
             mamRuntimeHolder[0] = null
+            runCatching { sam3RuntimeHolder[0]?.close() }
+            sam3RuntimeHolder[0] = null
         }
     }
     var selectedPlaylist by remember { mutableStateOf<Playlist?>(null) }
@@ -269,6 +275,11 @@ fun PosterMakerScreen(
         clearPromptRuntime()
         selectedPromptModel = model
         mamModeSelected = false
+        sam3ModeSelected = false
+        runCatching { mamRuntimeHolder[0]?.close() }
+        mamRuntimeHolder[0] = null
+        runCatching { sam3RuntimeHolder[0]?.close() }
+        sam3RuntimeHolder[0] = null
         promptPoints.clear()
         promptAddMode = true
         brushMode = false
@@ -300,7 +311,7 @@ fun PosterMakerScreen(
             isLoadingPhoto = false
             clearPromptRuntime()
             promptPoints.clear()
-            if (decoded != null && selectedPromptModel == null && !mamModeSelected) {
+            if (decoded != null && selectedPromptModel == null && !mamModeSelected && !sam3ModeSelected) {
                 if (ppModelDownloaded || PosterObjectSegmenter.isModelDownloaded(context)) {
                     ppModelDownloaded = true
                     isSegmenting = true
@@ -323,6 +334,8 @@ fun PosterMakerScreen(
                 segmentationMessage = "Sentuh objek pada foto untuk memilihnya menggunakan ${selectedPromptModel!!.title}."
             } else if (decoded != null && mamModeSelected) {
                 segmentationMessage = "Foto siap. Masukkan prompt teks, lalu proses dengan MAM secara lokal."
+            } else if (decoded != null && sam3ModeSelected) {
+                segmentationMessage = "Foto siap. Masukkan prompt teks, lalu proses dengan SAM 3 secara lokal."
             }
             panX = 0f
             panY = 0f
@@ -776,6 +789,9 @@ fun PosterMakerScreen(
                                     clearPromptRuntime()
                                     selectedPromptModel = null
                                     mamModeSelected = true
+                                    sam3ModeSelected = false
+                                    runCatching { sam3RuntimeHolder[0]?.close() }
+                                    sam3RuntimeHolder[0] = null
                                     promptPoints.clear()
                                     brushMode = false
                                     segmentationMessage = if (photo == null) {
@@ -834,6 +850,150 @@ fun PosterMakerScreen(
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
+                    }
+                }
+            }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("SAM 3 · Text Prompt", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (sam3ModelReady) "ONNX int4 · lokal · siap digunakan"
+                                else "Paket ONNX int4 · estimasi unduhan ±690 MB",
+                                color = NexaColors.TextSecondary,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Button(
+                            enabled = !isDownloadingModel && !isSegmenting,
+                            onClick = {
+                                if (sam3ModelReady) {
+                                    segmentationMessage = "SAM 3 sudah tersedia di penyimpanan lokal."
+                                } else {
+                                    scope.launch {
+                                        isDownloadingModel = true
+                                        modelDownloadTitle = "Mengunduh SAM 3 ONNX int4"
+                                        modelDownloadProgress = null
+                                        try {
+                                            val installed = PosterSam3ModelStore.download(context) { progress ->
+                                                scope.launch(Dispatchers.Main.immediate) {
+                                                    modelDownloadProgress = progress
+                                                }
+                                            }
+                                            sam3ModelReady = installed
+                                            segmentationMessage = if (installed) {
+                                                "SAM 3 berhasil diunduh. Model dan tokenizer siap digunakan secara lokal."
+                                            } else {
+                                                "Paket SAM 3 belum lengkap."
+                                            }
+                                        } catch (error: Exception) {
+                                            segmentationMessage = "Unduhan SAM 3 gagal: " + (error.message ?: "koneksi atau file model bermasalah")
+                                        } finally {
+                                            isDownloadingModel = false
+                                            modelDownloadProgress = null
+                                        }
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (sam3ModelReady) NexaColors.Surface else NexaColors.Primary
+                            )
+                        ) {
+                            Text(if (isDownloadingModel) "Mengunduh…" else if (sam3ModelReady) "Siap" else "Unduh")
+                        }
+                    }
+                    Text(
+                        "SAM 3 menyeleksi objek berdasarkan deskripsi teks. Paket int4 sekitar 690 MB diunduh terpisah dari APK. Inferensi sepenuhnya lokal, tetapi dapat memerlukan waktu dan RAM besar pada ponsel.",
+                        color = NexaColors.TextSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = sam3PromptText,
+                        onValueChange = { sam3PromptText = it.take(240) },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isSegmenting,
+                        singleLine = false,
+                        minLines = 1,
+                        maxLines = 3,
+                        placeholder = { Text("Contoh: orang yang memegang handphone") },
+                        label = { Text("Prompt SAM 3") }
+                    )
+                    Text(
+                        "Prompt Indonesia umum diterjemahkan secara lokal. Untuk istilah yang lebih khusus, gunakan Bahasa Inggris.",
+                        color = NexaColors.TextSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            enabled = !isDownloadingModel && !isSegmenting,
+                            onClick = {
+                                clearPromptRuntime()
+                                runCatching { mamRuntimeHolder[0]?.close() }
+                                mamRuntimeHolder[0] = null
+                                runCatching { sam3RuntimeHolder[0]?.close() }
+                                sam3RuntimeHolder[0] = null
+                                selectedPromptModel = null
+                                mamModeSelected = false
+                                sam3ModeSelected = true
+                                promptPoints.clear()
+                                brushMode = false
+                                photo?.let { current ->
+                                    foreground = Bitmap.createBitmap(current.width, current.height, Bitmap.Config.ARGB_8888)
+                                    foregroundRevision++
+                                }
+                                segmentationMessage = if (photo == null) {
+                                    "SAM 3 dipilih. Pilih foto, masukkan prompt, lalu proses."
+                                } else {
+                                    "SAM 3 dipilih. Masukkan prompt teks, lalu proses fotonya."
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (sam3ModeSelected) NexaColors.Surface else NexaColors.Primary
+                            ),
+                            modifier = Modifier.weight(1f)
+                        ) { Text(if (sam3ModeSelected) "SAM 3 terpilih" else "Pilih SAM 3") }
+                        Button(
+                            enabled = sam3ModelReady && photo != null && sam3PromptText.isNotBlank() &&
+                                !isDownloadingModel && !isSegmenting,
+                            onClick = {
+                                val currentPhoto = photo ?: return@Button
+                                runCatching { sam3RuntimeHolder[0]?.close() }
+                                sam3RuntimeHolder[0] = null
+                                sam3ModeSelected = true
+                                mamModeSelected = false
+                                selectedPromptModel = null
+                                runCatching { mamRuntimeHolder[0]?.close() }
+                                mamRuntimeHolder[0] = null
+                                scope.launch {
+                                    isSegmenting = true
+                                    segmentationMessage = "SAM 3 memproses gambar dan prompt teks secara lokal…"
+                                    try {
+                                        val result = withContext(Dispatchers.IO) {
+                                            val runtime = PosterSam3ModelStore.createRuntime(context)
+                                            sam3RuntimeHolder[0] = runtime
+                                            runtime.extractForeground(currentPhoto, sam3PromptText)
+                                        }
+                                        foreground = result
+                                        foregroundRevision++
+                                        segmentationMessage = "SAM 3 berhasil menyeleksi objek berdasarkan prompt teks."
+                                    } catch (error: OutOfMemoryError) {
+                                        runCatching { sam3RuntimeHolder[0]?.close() }
+                                        sam3RuntimeHolder[0] = null
+                                        segmentationMessage = "RAM tidak cukup untuk menjalankan SAM 3. Tutup aplikasi lain lalu coba lagi."
+                                    } catch (error: Exception) {
+                                        runCatching { sam3RuntimeHolder[0]?.close() }
+                                        sam3RuntimeHolder[0] = null
+                                        segmentationMessage = "Pemrosesan SAM 3 gagal: " + (error.message ?: "model tidak dapat dijalankan")
+                                    } finally {
+                                        isSegmenting = false
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = NexaColors.Primary),
+                            modifier = Modifier.weight(1f)
+                        ) { Text(if (isSegmenting) "Memproses…" else "Potong dengan SAM 3") }
                     }
                 }
             }
