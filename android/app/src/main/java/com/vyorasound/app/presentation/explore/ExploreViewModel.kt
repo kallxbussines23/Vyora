@@ -110,7 +110,11 @@ class ExploreViewModel(
                                 isLoading = false,
                                 isRefreshing = false,
                                 feed = ExploreFeed(
-                                    trendingSongs = (if (hasTaste) tasteSongs else emptyList()) + (base?.trendingSongs.orEmpty() + indoTrending).distinctBy { s -> s.id }.filterNot { candidate -> hasTaste && tasteSongs.any { it.id == candidate.id } },
+                                    trendingSongs = if (hasTaste && tasteSongs.isNotEmpty()) {
+                                        tasteSongs
+                                    } else {
+                                        (base?.trendingSongs.orEmpty() + indoTrending).distinctBy { song -> song.id }
+                                    },
                                     newReleases = base?.newReleases.orEmpty(),
                                     popularPlaylists = mergedPlaylists,
                                     categories = mergedCategories,
