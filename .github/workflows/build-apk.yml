@@ -90,11 +90,43 @@ jobs:
             keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Calculate next app version
+        id: app_version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_FILE="$GITHUB_WORKSPACE/.github/vyora-version"
+          CURRENT="$(cat "$VERSION_FILE" 2>/dev/null || echo "1.0")"
+          MAJOR="${CURRENT%%.*}"
+          MINOR="${CURRENT#*.}"
+          [[ "$MINOR" =~ ^[0-9]+$ ]] || { echo "Invalid version: $CURRENT"; exit 1; }
+          NEXT_MINOR=$((MINOR + 1))
+          NEXT_VERSION="$MAJOR.$NEXT_MINOR"
+          NEXT_CODE=$((MAJOR * 1000 + NEXT_MINOR))
+          echo "version_name=$NEXT_VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$NEXT_CODE" >> "$GITHUB_OUTPUT"
+          echo "Next Vyora version: $NEXT_VERSION (code $NEXT_CODE)"
+
       - name: Build debug APK
         shell: bash
         run: |
           cd "$VYORA_PROJECT_ROOT"
-          gradle --no-daemon --stacktrace :app:assembleDebug
+          gradle --no-daemon --stacktrace -PVYORA_VERSION_NAME="${{ steps.app_version.outputs.version_name }}" -PVYORA_VERSION_CODE="${{ steps.app_version.outputs.version_code }}" :app:assembleDebug
+
+      - name: Save successful version
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/.github"
+          printf '%s' "${{ steps.app_version.outputs.version_name }}" > "$GITHUB_WORKSPACE/.github/vyora-version"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/vyora-version
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: advance Vyora version to ${{ steps.app_version.outputs.version_name }}"
+            git push
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
