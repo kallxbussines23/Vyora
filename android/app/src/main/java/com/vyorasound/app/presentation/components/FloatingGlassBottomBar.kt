@@ -74,7 +74,7 @@ fun FloatingGlassBottomBar(
     if (compact) {
         var menuExpanded by remember { mutableStateOf(false) }
         val tint by animateColorAsState(
-            targetValue = NexaColors.Primary,
+            targetValue = if (NexaColors.IsLiquidGlass) NexaColors.Accent else NexaColors.Primary,
             animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
             label = "active_nav_tint"
         )
@@ -166,7 +166,7 @@ fun FloatingGlassBottomBar(
                         modifier = Modifier.padding(bottom = 2.dp)
                             .size(width = 24.dp, height = 3.dp)
                             .clip(RoundedCornerShape(2.dp))
-                            .background(NexaColors.Primary)
+                            .background(if (NexaColors.IsLiquidGlass) NexaColors.Accent else NexaColors.Primary)
                             .align(Alignment.BottomStart)
                             .offsetX(indicatorOffset)
                     )
@@ -179,7 +179,7 @@ fun FloatingGlassBottomBar(
                     NexaTab.entries.forEach { tab ->
                         val selected = currentRoute == tab.route
                         val tint by animateColorAsState(
-                            targetValue = if (selected) NexaColors.Primary else NexaColors.TextSecondary,
+                            targetValue = if (selected) (if (NexaColors.IsLiquidGlass) NexaColors.Accent else NexaColors.Primary) else (if (NexaColors.IsLiquidGlass) NexaColors.TextPrimary else NexaColors.TextSecondary),
                             animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                             label = "nav_tint_${tab.route}"
                         )
