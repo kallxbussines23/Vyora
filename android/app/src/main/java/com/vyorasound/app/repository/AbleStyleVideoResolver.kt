@@ -27,7 +27,7 @@ data class ResolvedVideoStream(
 class AbleStyleVideoResolver {
     suspend fun resolve(videoId: String, title: String = "", artist: String = ""): ResolvedVideoStream =
         withContext(Dispatchers.IO) {
-            VideoNewPipeBridge.initialize()
+            NewPipeRuntime.initialize()
             val direct = runCatching { resolveVideoId(videoId) }.getOrNull()
             if (direct != null) return@withContext direct
 
@@ -67,7 +67,7 @@ class AbleStyleVideoResolver {
         require(videoId.matches(Regex("^[A-Za-z0-9_-]{11}$"))) {
             "ID video YouTube tidak valid"
         }
-        VideoNewPipeBridge.initialize()
+        NewPipeRuntime.initialize()
         val info = StreamInfo.getInfo("https://www.youtube.com/watch?v=$videoId")
         val stream = info.videoStreams.asSequence()
             .filter { video ->
@@ -95,7 +95,7 @@ class AbleStyleVideoResolver {
             videoId = videoId,
             url = stream.content,
             mimeType = mime,
-            userAgent = VideoNewPipeBridge.USER_AGENT,
+            userAgent = NewPipeRuntime.USER_AGENT,
             resolution = stream.resolution
         )
     }
