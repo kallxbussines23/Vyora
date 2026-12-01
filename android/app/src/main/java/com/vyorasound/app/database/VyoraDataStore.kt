@@ -14,6 +14,8 @@ import com.vyorasound.app.domain.model.Artist
 import com.vyorasound.app.domain.model.Playlist
 import com.vyorasound.app.domain.model.RepeatMode
 import com.vyorasound.app.domain.model.Song
+import com.vyorasound.app.presentation.theme.THEME_DEFAULT
+import com.vyorasound.app.presentation.theme.THEME_LIQUID_GLASS
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +42,7 @@ class VyoraDataStore(
         val PREFERRED_ARTISTS = stringPreferencesKey("preferred_artists_json")
         val TOTAL_LISTENING_MS = longPreferencesKey("total_listening_ms")
         val TOTAL_PLAYS = intPreferencesKey("total_plays")
+        val SELECTED_THEME = stringPreferencesKey("selected_theme")
     }
 
     private val songListAdapter = moshi.adapter<List<Song>>(
@@ -86,6 +89,10 @@ class VyoraDataStore(
         prefs[Keys.SHUFFLE_ENABLED] ?: false
     }
 
+    val selectedThemeFlow: Flow<String> = context.vyoraDataStore.data.map { prefs ->
+        if (prefs[Keys.SELECTED_THEME] == THEME_LIQUID_GLASS) THEME_LIQUID_GLASS else THEME_DEFAULT
+    }
+
     val profileNameFlow: Flow<String> = context.vyoraDataStore.data.map { it[Keys.PROFILE_NAME].orEmpty() }
     val tasteSetupDoneFlow: Flow<Boolean> = context.vyoraDataStore.data.map { it[Keys.TASTE_SETUP_DONE] ?: false }
     val preferredGenresFlow: Flow<List<String>> = context.vyoraDataStore.data.map { decodeList(it[Keys.PREFERRED_GENRES], stringListAdapter) }
@@ -97,6 +104,12 @@ class VyoraDataStore(
         val raw = prefs[Keys.REPEAT_MODE]
         runCatching { if (raw != null) RepeatMode.valueOf(raw) else RepeatMode.OFF }
             .getOrDefault(RepeatMode.OFF)
+    }
+
+    suspend fun setSelectedTheme(themeId: String) {
+        context.vyoraDataStore.edit { prefs ->
+            prefs[Keys.SELECTED_THEME] = if (themeId == THEME_LIQUID_GLASS) THEME_LIQUID_GLASS else THEME_DEFAULT
+        }
     }
 
     suspend fun updateLikedSongs(transform: (List<Song>) -> List<Song>) {
