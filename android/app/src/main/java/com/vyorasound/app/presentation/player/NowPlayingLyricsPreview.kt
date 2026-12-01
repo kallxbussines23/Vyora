@@ -258,8 +258,8 @@ private fun estimatedWordIndex(text: String, elapsedMs: Long, durationMs: Long):
     if (words.isEmpty()) return 0
     val weights = words.map { word ->
         word.count { it.isLetterOrDigit() }.coerceAtLeast(1).toFloat() +
-            if (word.endsWith(",") || word.endsWith(";")) 0.8f else 0f +
-            if (word.endsWith(".") || word.endsWith("!") || word.endsWith("?")) 1.8f else 0f
+            (if (word.endsWith(",") || word.endsWith(";")) 0.8f else 0f) +
+            (if (word.endsWith(".") || word.endsWith("!") || word.endsWith("?")) 1.8f else 0f)
     }
     val totalWeight = weights.sum().coerceAtLeast(1f)
     val progress = (elapsedMs.toFloat() / durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
