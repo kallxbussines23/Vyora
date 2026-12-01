@@ -59,7 +59,7 @@ fun NexaAmbientBackground(
                 )
             )
     ) {
-        // Soft violet light fields create depth behind translucent surfaces.
+        // Neutral ambient lighting keeps the glass itself visually dominant; lavender remains a faint accent.
         Box(
             Modifier
                 .align(Alignment.TopEnd)
@@ -67,7 +67,7 @@ fun NexaAmbientBackground(
                 .offset(x = 110.dp, y = (-90).dp)
                 .background(
                     Brush.radialGradient(
-                        listOf(NexaColors.Primary.copy(alpha = 0.20f), Color.Transparent)
+                        listOf(Color.White.copy(alpha = 0.055f), Color.Transparent)
                     )
                 )
         )
@@ -78,7 +78,7 @@ fun NexaAmbientBackground(
                 .offset(x = (-110).dp, y = 80.dp)
                 .background(
                     Brush.radialGradient(
-                        listOf(NexaColors.Accent.copy(alpha = 0.16f), Color.Transparent)
+                        listOf(NexaColors.Accent.copy(alpha = 0.055f), Color.Transparent)
                     )
                 )
         )
@@ -100,7 +100,7 @@ fun GlassCard(
         .shadow(
             elevation = 13.dp,
             shape = shape,
-            ambientColor = NexaColors.Accent.copy(alpha = 0.16f),
+            ambientColor = NexaColors.Accent.copy(alpha = 0.075f),
             spotColor = Color.Black.copy(alpha = 0.22f)
         )
         .clip(shape)
@@ -138,7 +138,7 @@ fun GlassCard(
                         listOf(
                             Color.Transparent,
                             Color.White.copy(alpha = 0.72f),
-                            NexaColors.Primary.copy(alpha = 0.56f),
+                            NexaColors.Accent.copy(alpha = 0.12f),
                             Color.Transparent
                         )
                     )
