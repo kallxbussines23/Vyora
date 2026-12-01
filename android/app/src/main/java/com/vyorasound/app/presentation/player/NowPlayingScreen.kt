@@ -220,8 +220,6 @@ fun NowPlayingScreen(
             return@Box
         }
 
-        var isVideoMode by remember(song.id) { mutableStateOf(false) }
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -241,14 +239,6 @@ fun NowPlayingScreen(
                         text = "Sedang diputar",
                         style = MaterialTheme.typography.titleMedium,
                         color = NexaColors.TextPrimary
-                    )
-                    Text(
-                        text = song.album?.takeIf { it.isNotBlank() } ?: "Vyora Player",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = NexaColors.TextPrimary,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 IconButton(
@@ -285,54 +275,15 @@ fun NowPlayingScreen(
                 }
             }
 
-            Box(
-                modifier = Modifier.fillMaxWidth().height(410.dp),
-                contentAlignment = Alignment.BottomCenter
-            ) {
-                if (!isVideoMode) {
-                    NexaArtwork(
-                        url = song.thumbnailUrl,
-                        contentDescription = song.title,
-                        shape = RectangleShape,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    YouTubeVideoSurface(
-                        videoId = song.id,
-                        title = song.title,
-                        artist = song.artist,
-                        positionMs = playerState.positionMs,
-                        isPlaying = playerState.isPlaying,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(190.dp).background(
-                        Brush.verticalGradient(
-                            listOf(Color.Transparent, NexaColors.Background.copy(alpha = 0.72f), NexaColors.Background)
-                        )
-                    )
-                )
-                Row(
-                    modifier = Modifier.padding(bottom = 12.dp).clip(RoundedCornerShape(30.dp))
-                        .background(NexaColors.GlassStrong.copy(alpha = 0.82f))
-                        .padding(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    listOf("Audio", "Video").forEachIndexed { index, label ->
-                        val selected = isVideoMode == (index == 1)
-                        Box(
-                            modifier = Modifier.clip(RoundedCornerShape(26.dp))
-                                .background(if (selected) NexaColors.SurfaceHigh else Color.Transparent)
-                                .clickable { isVideoMode = index == 1 }
-                                .padding(horizontal = 30.dp, vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(label, color = if (selected) NexaColors.TextPrimary else NexaColors.TextSecondary, style = MaterialTheme.typography.titleSmall)
-                        }
-                    }
-                }
-            }
+            NexaArtwork(
+                url = song.thumbnailUrl,
+                contentDescription = song.title,
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 12.dp)
+                    .aspectRatio(1f)
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
@@ -355,17 +306,7 @@ fun NowPlayingScreen(
                     Icon(if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, contentDescription = "Sukai lagu", tint = if (isLiked) NexaColors.Primary else NexaColors.TextPrimary, modifier = Modifier.size(25.dp))
                 }
                 Spacer(Modifier.width(8.dp))
-                IconButton(onClick = { showMoreMenu = true }, modifier = Modifier.size(52.dp).clip(CircleShape).background(NexaColors.Glass)) {
-                    Icon(Icons.Rounded.MoreVert, contentDescription = "Opsi lagu", tint = NexaColors.TextPrimary)
-                }
             }
-
-            Text(
-                "Saran lain untuk didengar",
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
-                style = MaterialTheme.typography.titleMedium,
-                color = NexaColors.TextSecondary
-            )
 
             Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                 NowPlayingLyricsPreview(song = song, positionMs = playerState.positionMs)
