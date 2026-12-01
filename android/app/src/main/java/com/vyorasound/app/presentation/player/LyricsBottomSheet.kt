@@ -6,15 +6,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lyrics
@@ -39,11 +40,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
 import com.vyorasound.app.domain.model.Song
 import com.vyorasound.app.network.LrclibTrackDto
 import com.vyorasound.app.network.LyricsRepository
@@ -55,7 +57,8 @@ private data class TimedLyricLine(val timeMs: Long, val text: String)
 @Composable
 fun LyricsBottomSheet(song: Song, positionMs: Long, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val listState = rememberLazyListState()
     var lyrics by remember(song.id) { mutableStateOf<LrclibTrackDto?>(null) }
     var loading by remember(song.id) { mutableStateOf(true) }
@@ -84,7 +87,9 @@ fun LyricsBottomSheet(song: Song, positionMs: Long, onDismiss: () -> Unit) {
     }
 
     LaunchedEffect(activeIndex, timedLines.size) {
-        if (timedLines.isNotEmpty()) listState.animateScrollToItem((activeIndex - 2).coerceAtLeast(0))
+        if (timedLines.isNotEmpty()) {
+            listState.animateScrollToItem((activeIndex - 1).coerceAtLeast(0))
+        }
     }
 
     ModalBottomSheet(
@@ -97,41 +102,58 @@ fun LyricsBottomSheet(song: Song, positionMs: Long, onDismiss: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(NexaColors.Surface, NexaColors.Background)))
+                .heightIn(max = screenHeight * 0.84f)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            NexaColors.Surface.copy(alpha = 0.98f),
+                            NexaColors.Background.copy(alpha = 0.99f)
+                        )
+                    )
+                )
                 .padding(horizontal = 22.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = 10.dp, bottom = 14.dp)
+                    .size(width = 38.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(NexaColors.GlassBorder)
+            )
+
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 18.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier.size(42.dp).clip(CircleShape)
-                        .background(NexaColors.Primary.copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Lyrics, contentDescription = null, tint = NexaColors.Primary)
-                }
-                Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "LIRIK LAGU",
+                        "LIRIK DARI LRCLIB",
                         style = MaterialTheme.typography.labelSmall,
-                        color = NexaColors.Primary,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.6.sp
+                        color = NexaColors.TextSecondary,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.3.sp
                     )
-                    Text(song.title, style = MaterialTheme.typography.titleMedium, color = NexaColors.TextPrimary, maxLines = 1)
-                    Text(song.artist, style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary, maxLines = 1)
-                    lyrics?.provider?.let { source ->
-                        Text("Sumber: $source", style = MaterialTheme.typography.labelSmall, color = NexaColors.Primary, maxLines = 1)
-                    }
+                    Text(
+                        song.title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = NexaColors.TextPrimary,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2
+                    )
+                    Text(
+                        song.artist,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = NexaColors.TextSecondary,
+                        maxLines = 1
+                    )
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Rounded.Close, contentDescription = "Tutup lirik", tint = NexaColors.TextSecondary)
                 }
             }
 
-            Box(Modifier.fillMaxWidth().height(1.dp).background(NexaColors.GlassStrong))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(NexaColors.GlassStrong.copy(alpha = 0.7f)))
 
             when {
                 loading -> {
@@ -170,28 +192,68 @@ fun LyricsBottomSheet(song: Song, positionMs: Long, onDismiss: () -> Unit) {
                 }
                 timedLines.isNotEmpty() -> {
                     Text(
-                        "LIRIK SINKRON",
-                        color = NexaColors.TextSecondary,
+                        "SINKRON DENGAN PEMUTARAN",
+                        color = NexaColors.TextSecondary.copy(alpha = 0.8f),
                         style = MaterialTheme.typography.labelSmall,
-                        letterSpacing = 1.2.sp,
-                        modifier = Modifier.padding(top = 14.dp, bottom = 10.dp)
+                        letterSpacing = 1.15.sp,
+                        modifier = Modifier.padding(top = 14.dp, bottom = 8.dp)
                     )
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxWidth().weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 28.dp, bottom = 44.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 22.dp, bottom = 36.dp)
                     ) {
                         itemsIndexed(timedLines) { index, line ->
                             val active = index == activeIndex
-                            Text(
-                                text = line.text.ifBlank { "♪" },
-                                color = if (active) NexaColors.TextPrimary else NexaColors.TextSecondary.copy(alpha = 0.58f),
-                                fontSize = if (active) 25.sp else 20.sp,
-                                lineHeight = if (active) 34.sp else 29.sp,
-                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            val distance = kotlin.math.abs(index - activeIndex)
+                            val inactiveAlpha = when {
+                                distance == 1 -> 0.52f
+                                distance == 2 -> 0.34f
+                                else -> 0.22f
+                            }
+                            if (active) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(15.dp))
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    NexaColors.Primary.copy(alpha = 0.16f),
+                                                    NexaColors.Accent.copy(alpha = 0.07f),
+                                                    NexaColors.Glass.copy(alpha = 0.02f)
+                                                )
+                                            )
+                                        )
+                                        .padding(horizontal = 13.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(width = 3.dp, height = 34.dp)
+                                            .clip(CircleShape)
+                                            .background(NexaColors.Primary.copy(alpha = 0.9f))
+                                    )
+                                    Text(
+                                        text = line.text.ifBlank { "♪" },
+                                        color = NexaColors.TextPrimary,
+                                        fontSize = 27.sp,
+                                        lineHeight = 35.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(start = 12.dp).fillMaxWidth()
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = line.text.ifBlank { "♪" },
+                                    color = NexaColors.TextSecondary.copy(alpha = inactiveAlpha),
+                                    fontSize = 21.sp,
+                                    lineHeight = 29.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 5.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -206,7 +268,7 @@ fun LyricsBottomSheet(song: Song, positionMs: Long, onDismiss: () -> Unit) {
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 16.dp, bottom = 42.dp)
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 16.dp, bottom = 32.dp)
                     ) {
                         itemsIndexed(plainLines) { _, line ->
                             Text(
