@@ -70,6 +70,7 @@ import com.vyorasound.app.player.OfflineTrack
 import com.vyorasound.app.player.OfflineDownloadProgress
 import com.vyorasound.app.presentation.components.NexaArtwork
 import com.vyorasound.app.presentation.components.SongRowItem
+import com.vyorasound.app.presentation.components.SongCoverArtwork
 import com.vyorasound.app.presentation.theme.EmptyStateCard
 import com.vyorasound.app.presentation.theme.GlassBottomSpacer
 import com.vyorasound.app.presentation.theme.GlassCard
@@ -642,29 +643,13 @@ fun LibraryScreen(
                                         modifier = Modifier.fillMaxWidth().padding(12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        NexaArtwork(
-                                            url = track.song.thumbnailUrl,
-                                            contentDescription = track.song.title,
+                                        SongCoverArtwork(
+                                            title = track.song.title,
+                                            thumbnailUrl = track.song.thumbnailUrl,
                                             shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.size(54.dp)
+                                            modifier = Modifier.size(76.dp)
                                         )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = track.song.title,
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = NexaColors.TextPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = track.song.artist,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = NexaColors.TextSecondary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
+                                        Spacer(modifier = Modifier.weight(1f))
                                         IconButton(onClick = { onDeleteOfflineSong(track.song.id) }) {
                                             Icon(
                                                 imageVector = Icons.Rounded.DeleteOutline,
