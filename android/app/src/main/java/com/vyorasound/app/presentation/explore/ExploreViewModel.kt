@@ -68,16 +68,25 @@ class ExploreViewModel(
                     val indoPlaylistsDeferred = async {
                         musicRepository.search("Playlist Lagu Indonesia Terpopuler", SearchFilter.PLAYLISTS)
                     }
-                    val tasteQuery = (preferredArtists + preferredGenres).distinct().joinToString(" ")
-                    val discoveryQuery = if (tasteQuery.isBlank()) "Top 50 Indonesia Viral Hits" else tasteQuery + " lagu populer"
+                    val hasTaste = preferredArtists.isNotEmpty() || preferredGenres.isNotEmpty()
                     val indoTrendingDeferred = async {
-                        musicRepository.search(discoveryQuery, SearchFilter.SONGS)
+                        musicRepository.search("Top 50 Indonesia Viral Hits", SearchFilter.SONGS)
+                    }
+                    val artistSongDeferred = preferredArtists.take(10).map { artist ->
+                        async { musicRepository.search(artist, SearchFilter.SONGS).getOrNull()?.songs.orEmpty() }
+                    }
+                    val genreSongDeferred = preferredGenres.take(12).map { genre ->
+                        async { musicRepository.search("$genre songs populer", SearchFilter.SONGS).getOrNull()?.songs.orEmpty() }
                     }
 
                     val exploreRes = exploreDeferred.await()
                     val base = exploreRes.getOrNull()
                     val indoPlaylists = indoPlaylistsDeferred.await().getOrNull()?.playlists.orEmpty()
                     val indoTrending = indoTrendingDeferred.await().getOrNull()?.songs.orEmpty()
+                    val artistMatchedSongs = artistSongDeferred.awaitAll().flatten()
+                        .filter { song -> preferredArtists.any { artist -> song.artist.contains(artist, ignoreCase = true) } }
+                    val genreMatchedSongs = genreSongDeferred.awaitAll().flatten()
+                    val tasteSongs = (artistMatchedSongs + genreMatchedSongs).distinctBy { it.id }
 
                     if (base == null && indoTrending.isEmpty() && indoPlaylists.isEmpty()) {
                         val err = exploreRes.exceptionOrNull()
@@ -93,7 +102,7 @@ class ExploreViewModel(
                             .distinctBy { it.title.lowercase() }
                         val mergedPlaylists = (indoPlaylists + base?.popularPlaylists.orEmpty())
                             .distinctBy { it.browseId }
-                        val mergedCharts = (base?.chartSongs.orEmpty() + indoTrending + base?.trendingSongs.orEmpty())
+                        val mergedCharts = (tasteSongs + base?.chartSongs.orEmpty() + indoTrending + base?.trendingSongs.orEmpty())
                             .distinctBy { it.id }
 
                         _uiState.update {
@@ -101,7 +110,7 @@ class ExploreViewModel(
                                 isLoading = false,
                                 isRefreshing = false,
                                 feed = ExploreFeed(
-                                    trendingSongs = (base?.trendingSongs.orEmpty() + indoTrending).distinctBy { s -> s.id },
+                                    trendingSongs = (if (hasTaste) tasteSongs else emptyList()) + (base?.trendingSongs.orEmpty() + indoTrending).distinctBy { s -> s.id }.filterNot { candidate -> hasTaste && tasteSongs.any { it.id == candidate.id } },
                                     newReleases = base?.newReleases.orEmpty(),
                                     popularPlaylists = mergedPlaylists,
                                     categories = mergedCategories,

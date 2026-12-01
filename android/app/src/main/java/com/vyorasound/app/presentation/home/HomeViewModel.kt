@@ -78,12 +78,20 @@ class HomeViewModel(
             try {
                 coroutineScope {
                     val recentSeed = libraryRepository.recentlyPlayed.first().firstOrNull()
-                    val tasteQuery = (preferredArtists + preferredGenres).distinct().joinToString(" ")
-                    val recQuery = tasteQuery.ifBlank { recentSeed?.artist ?: "Tulus Hindia Bernadya Mahalini" } + " lagu populer"
+                    val hasTaste = preferredArtists.isNotEmpty() || preferredGenres.isNotEmpty()
+                    val recQuery = (recentSeed?.artist ?: "Tulus Hindia Bernadya Mahalini") + " lagu populer"
 
                     val homeDeferred = async { musicRepository.getHomeFeed() }
                     val exploreDeferred = async { musicRepository.getExploreFeed() }
                     val recDeferred = async { musicRepository.search(recQuery, SearchFilter.SONGS) }
+                    // Search each selected artist and genre independently. This avoids a broad,
+                    // mixed query returning unrelated tracks that happen to match one keyword.
+                    val artistSongDeferred = preferredArtists.take(10).map { artist ->
+                        async { musicRepository.search(artist, SearchFilter.SONGS).getOrNull()?.songs.orEmpty() }
+                    }
+                    val genreSongDeferred = preferredGenres.take(12).map { genre ->
+                        async { musicRepository.search("$genre songs populer", SearchFilter.SONGS).getOrNull()?.songs.orEmpty() }
+                    }
                     val hitsDeferred = async { musicRepository.search("Hits Pop Indonesia Terpopuler", SearchFilter.SONGS) }
                     val viralDeferred = async { musicRepository.search("Lagu Viral Indonesia Terbaru", SearchFilter.SONGS) }
                     val begadangDeferred = async { musicRepository.search("Pamungkas Fourtwnty Nadin Amizah santai malam", SearchFilter.SONGS) }
@@ -109,6 +117,11 @@ class HomeViewModel(
                     val homeFeed = homeResult.getOrNull()
 
                     val recSongs = recDeferred.await().getOrNull()?.songs.orEmpty()
+                    val artistMatchedSongs = artistSongDeferred.awaitAll().flatten()
+                        .filter { song -> preferredArtists.any { artist -> song.artist.contains(artist, ignoreCase = true) } }
+                    val genreMatchedSongs = genreSongDeferred.awaitAll().flatten()
+                    val tasteSongs = (artistMatchedSongs + genreMatchedSongs)
+                        .distinctBy { it.id }
                     val hitsSongs = hitsDeferred.await().getOrNull()?.songs.orEmpty()
                     val viralSongs = viralDeferred.await().getOrNull()?.songs.orEmpty()
                     val begadangSongs = begadangDeferred.await().getOrNull()?.songs.orEmpty()
@@ -126,12 +139,18 @@ class HomeViewModel(
                         ?.filterIsInstance<MediaShelfItem.SongItem>()
                         ?.map { it.song }
                         .orEmpty()
-                    val recommendedPool = (recSongs + homeQuickSongs).distinctBy { it.id }.take(15)
+                    val recommendedPool = if (hasTaste) {
+                        tasteSongs.take(15)
+                    } else {
+                        (recSongs + homeQuickSongs).distinctBy { it.id }.take(15)
+                    }
                     if (recommendedPool.isNotEmpty()) {
                         builtSections.add(
                             HomeSection(
-                                title = "Rekomendasi Untukmu",
-                                subtitle = "Pilihan Personal VYORA",
+                                title = if (hasTaste) "Sesuai Selera Kamu" else "Rekomendasi Untukmu",
+                                subtitle = if (hasTaste) {
+                                    (preferredArtists.take(3) + preferredGenres.take(2)).joinToString(" · ")
+                                } else "Pilihan Personal VYORA",
                                 items = recommendedPool.map { MediaShelfItem.SongItem(it) }
                             )
                         )
