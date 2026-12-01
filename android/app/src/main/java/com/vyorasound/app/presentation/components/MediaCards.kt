@@ -174,9 +174,10 @@ fun SongCoverArtwork(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(horizontal = 7.dp, vertical = 6.dp),
+                // Keep the title clear of the bottom-right play badge.
+                .padding(start = 7.dp, end = 48.dp, top = 6.dp, bottom = 7.dp),
             style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 lineHeight = 11.sp
             ),
             color = Color.White,
