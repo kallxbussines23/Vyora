@@ -395,7 +395,8 @@ fun SongRowItem(
     onOpenArtist: ((String) -> Unit)? = null,
     onOpenAlbum: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
-    indexBadge: Int? = null
+    indexBadge: Int? = null,
+    showTitleOnArtwork: Boolean = true
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -422,36 +423,66 @@ fun SongRowItem(
                 )
             }
 
-            SongCoverArtwork(
-                title = song.title,
-                thumbnailUrl = song.thumbnailUrl,
-                modifier = Modifier.size(68.dp),
-                shape = RoundedCornerShape(12.dp),
-                isPlaying = isPlaying
-            )
+            if (showTitleOnArtwork) {
+                SongCoverArtwork(
+                    title = song.title,
+                    thumbnailUrl = song.thumbnailUrl,
+                    modifier = Modifier.size(68.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    isPlaying = isPlaying
+                )
+            } else {
+                NexaArtwork(
+                    url = song.thumbnailUrl,
+                    contentDescription = song.title,
+                    modifier = Modifier.size(56.dp),
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (song.isExplicit) {
-                    Icon(
-                        imageVector = Icons.Rounded.Explicit,
-                        contentDescription = "Explicit",
-                        tint = NexaColors.TextSecondary,
-                        modifier = Modifier
-                            .size(14.dp)
-                            .padding(end = 3.dp)
-                    )
+            if (showTitleOnArtwork) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (song.isExplicit) {
+                        Icon(
+                            imageVector = Icons.Rounded.Explicit,
+                            contentDescription = "Explicit",
+                            tint = NexaColors.TextSecondary,
+                            modifier = Modifier
+                                .size(14.dp)
+                                .padding(end = 3.dp)
+                        )
+                    }
+                    if (song.durationText.isNotBlank()) {
+                        Text(
+                            text = song.durationText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NexaColors.TextSecondary,
+                            maxLines = 1
+                        )
+                    }
                 }
-                if (song.durationText.isNotBlank()) {
+            } else {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = song.durationText,
+                        text = song.title,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                        ),
+                        color = NexaColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = song.artist.ifBlank { "Artis tidak diketahui" },
                         style = MaterialTheme.typography.bodySmall,
                         color = NexaColors.TextSecondary,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
