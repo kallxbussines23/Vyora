@@ -1,6 +1,8 @@
 package com.vyorasound.app.presentation.theme
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +31,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
@@ -43,12 +48,44 @@ fun NexaAmbientBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(NexaColors.Background),
-        content = content
-    )
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        NexaColors.Background,
+                        NexaColors.BackgroundElevated,
+                        NexaColors.Background
+                    )
+                )
+            )
+    ) {
+        // Soft violet light fields create depth behind translucent surfaces.
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .size(300.dp)
+                .offset(x = 110.dp, y = (-90).dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(NexaColors.Primary.copy(alpha = 0.20f), Color.Transparent)
+                    )
+                )
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomStart)
+                .size(260.dp)
+                .offset(x = (-110).dp, y = 80.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(NexaColors.Accent.copy(alpha = 0.16f), Color.Transparent)
+                    )
+                )
+        )
+        content()
+    }
 }
 
-/** Solid elevated surface. The requested shape is always respected. */
+/** Layered translucent glass with a raised edge, soft depth and a top light reflection. */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
@@ -57,37 +94,57 @@ fun GlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val alpha = backgroundAlpha.coerceIn(0.48f, 1f)
     val baseModifier = modifier
+        .shadow(
+            elevation = 13.dp,
+            shape = shape,
+            ambientColor = NexaColors.Accent.copy(alpha = 0.16f),
+            spotColor = Color.Black.copy(alpha = 0.22f)
+        )
         .clip(shape)
-        .background(NexaColors.Surface.copy(alpha = backgroundAlpha.coerceIn(0.72f, 1f)))
-        .border(1.dp, NexaColors.GlassBorderSubtle, shape)
+        .background(
+            Brush.verticalGradient(
+                listOf(
+                    NexaColors.GlassStrong.copy(alpha = alpha),
+                    NexaColors.Surface.copy(alpha = alpha * 0.88f),
+                    NexaColors.SurfaceHigh.copy(alpha = alpha * 0.76f)
+                )
+            )
+        )
+        .border(
+            width = 1.dp,
+            brush = Brush.verticalGradient(
+                listOf(
+                    NexaColors.GlassBorder.copy(alpha = 0.92f),
+                    NexaColors.GlassBorderSubtle.copy(alpha = 0.52f),
+                    NexaColors.GlassBorderSubtle.copy(alpha = 0.30f)
+                )
+            ),
+            shape = shape
+        )
         .let { current ->
             if (onClick != null) current.clickable(onClick = onClick) else current
         }
-    Box(modifier = baseModifier, content = content)
-}
-
-@Composable
-fun GlassPill(
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit
-) {
-    val shape = RoundedCornerShape(14.dp)
-    val background = if (selected) NexaColors.Primary.copy(alpha = 0.16f) else NexaColors.SurfaceHigh
-    val border = if (selected) NexaColors.Primary.copy(alpha = 0.55f) else NexaColors.GlassBorderSubtle
-
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(background)
-            .border(1.dp, border, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-        content = content
-    )
+    Box(modifier = baseModifier) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.5.dp)
+                .align(Alignment.TopCenter)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.72f),
+                            NexaColors.Primary.copy(alpha = 0.56f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+        content()
+    }
 }
 
 /** Static skeletons avoid an endless shimmer animation while data is loading. */
