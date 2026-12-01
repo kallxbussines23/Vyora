@@ -496,36 +496,37 @@ object InnerTubeJsonParser {
 
     fun parseWatchNext(jsonString: String): WatchNextData {
         val root = JSONObject(jsonString)
-        val tabs = root.optObj("contents")
-            ?.optObj("singleColumnMusicWatchNextResultsRenderer")
-            ?.optObj("tabbedRenderer")
-            ?.optObj("watchNextTabbedResultsRenderer")
-            ?.optArr("tabs")?.objects().orEmpty()
-
+        val tabs = mutableListOf<JSONObject>()
+        fun collect(value: Any?) {
+            when (value) {
+                is JSONObject -> {
+                    value.optObj("tabRenderer")?.let { tabs.add(it) }
+                    val keys = value.keys()
+                    while (keys.hasNext()) collect(value.opt(keys.next()))
+                }
+                is org.json.JSONArray -> for (i in 0 until value.length()) collect(value.opt(i))
+            }
+        }
+        collect(root)
         val upNextSongs = mutableListOf<Song>()
         var lyricsBrowseId: String? = null
         var relatedBrowseId: String? = null
-
-        tabs.forEachIndexed { index, tabObj ->
-            val tab = tabObj.optObj("tabRenderer") ?: return@forEachIndexed
-            val tabTitle = tab.optString("title").lowercase()
-            val endpointBrowseId = extractNavEndpoint(tab.optObj("endpoint"))?.browseId
+        tabs.forEachIndexed { index, tab ->
+            val title = tab.optString("title").lowercase()
+            val endpoint = tab.optObj("endpoint") ?: tab.optObj("navigationEndpoint")
+            val browseId = extractNavEndpoint(endpoint)?.browseId
             when {
-                index == 0 || tabTitle.contains("up next") -> {
-                    val panelContents = tab.optObj("content")
-                        ?.optObj("musicQueueRenderer")
-                        ?.optObj("content")
-                        ?.optObj("playlistPanelRenderer")
-                        ?.optArr("contents")?.objects().orEmpty()
-                    panelContents.forEach { item ->
-                        parsePlaylistPanelVideo(item)?.let { upNextSongs.add(it) }
+                title.contains("lyric") -> lyricsBrowseId = browseId ?: lyricsBrowseId
+                title.contains("related") -> relatedBrowseId = browseId ?: relatedBrowseId
+                index == 0 || title.contains("up next") -> {
+                    val panel = tab.optObj("content")?.optObj("musicQueueRenderer")
+                        ?.optObj("content")?.optObj("playlistPanelRenderer")
+                    panel?.optArr("contents")?.objects().orEmpty().forEach {
+                        parsePlaylistPanelVideo(it)?.let { song -> upNextSongs.add(song) }
                     }
                 }
-                tabTitle.contains("lyric") -> lyricsBrowseId = endpointBrowseId
-                tabTitle.contains("related") -> relatedBrowseId = endpointBrowseId
             }
         }
-
         return WatchNextData(
             upNextSongs = upNextSongs.distinctBy { it.id },
             lyricsBrowseId = lyricsBrowseId,
@@ -535,19 +536,23 @@ object InnerTubeJsonParser {
 
     fun parseLyrics(jsonString: String): String? {
         val root = JSONObject(jsonString)
-        val contents = root.optObj("contents")
-            ?.optObj("sectionListRenderer")
-            ?.optArr("contents")?.objects().orEmpty()
-        for (item in contents) {
-            val lyrics = item.optObj("musicDescriptionShelfRenderer")
-                ?.optObj("description")
-                ?.let { extractRunsText(it) }
-                ?.takeIf { it.isNotBlank() }
-            if (lyrics != null) return lyrics
+        val candidates = mutableListOf<String>()
+        fun collect(value: Any?) {
+            when (value) {
+                is JSONObject -> {
+                    value.optObj("musicDescriptionShelfRenderer")?.let { shelf ->
+                        val text = shelf.optObj("description")?.let { extractRunsText(it) }
+                        if (!text.isNullOrBlank()) candidates.add(text)
+                    }
+                    val keys = value.keys()
+                    while (keys.hasNext()) collect(value.opt(keys.next()))
+                }
+                is org.json.JSONArray -> for (i in 0 until value.length()) collect(value.opt(i))
+            }
         }
-        return null
+        collect(root)
+        return candidates.firstOrNull { it.isNotBlank() }
     }
-
     fun extractVisitorData(jsonString: String): String? {
         return runCatching {
             val root = JSONObject(jsonString)
