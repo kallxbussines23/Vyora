@@ -381,20 +381,6 @@ class InnerTubeMusicRepository(
             }
         }
 
-    override suspend fun getLyrics(lyricsBrowseId: String): Result<String?> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val profile = InnerTubeClientConfig.webRemix
-                val json = executeString(
-                    apiService.browse(
-                        profile.buildHeaders(cachedVisitorData),
-                        BrowseRequestDto(context = profile.toContextDto(cachedVisitorData), browseId = lyricsBrowseId)
-                    )
-                )
-                InnerTubeJsonParser.parseLyrics(json)
-            }
-        }
-
     override suspend fun getPlaybackStream(videoId: String): Result<PlaybackStream> =
         withContext(Dispatchers.IO) {
             val songTitle = songTitleRegistry[videoId]
