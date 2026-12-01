@@ -3,12 +3,16 @@ package com.vyorasound.app.network
 import android.content.Context
 import com.vyorasound.app.domain.model.Song
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Persistent LRCLIB cache shared by the player, lyrics sheet and offline downloader.
- * Positive entries live for 30 days; not-found results live for 6 hours.
+ * Multi-source lyrics chain with persistent cache.
+ * Synchronized sources are preferred; YouTube Music plain lyrics remain a fallback.
  */
 object LyricsRepository {
     private const val PREFS = "vyora_lyrics_cache"
@@ -33,37 +37,20 @@ object LyricsRepository {
                 }
             }
 
-            val api = NetworkModule.lrclibApiService
-            val duration = (song.durationMs / 1000L).takeIf { it > 0L }?.toInt()
-            val exactResponse = api.getLyrics(
-                trackName = song.title,
-                artistName = song.artist,
-                albumName = song.album?.takeIf { it.isNotBlank() },
-                durationSeconds = duration
-            )
-            if (exactResponse.code() == 429 || exactResponse.code() >= 500) {
-                throw IOException("LRCLIB sedang membatasi permintaan atau tidak tersedia.")
+            val candidates = coroutineScope {
+                listOf(
+                    async { safeProvider { ExternalLyricsProviders.fetchBetterLyricsKugou(song) } },
+                    async { safeProvider { ExternalLyricsProviders.fetchLyricsPlus(song) } },
+                    async { safeProvider { fetchLrclib(song) } },
+                    async { safeProvider { ExternalLyricsProviders.fetchPaxsenixYoutube(song) } },
+                    async { safeProvider { ExternalLyricsProviders.fetchYouTubeMusic(song) } }
+                ).awaitAll().filterNotNull()
             }
-            var result = exactResponse.body()
-                ?.takeIf { exactResponse.isSuccessful }
-                ?.takeIf { !it.plainLyrics.isNullOrBlank() || !it.syncedLyrics.isNullOrBlank() }
 
-            if (result == null && (exactResponse.isSuccessful || exactResponse.code() == 404)) {
-                val query = listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" ")
-                val response = api.searchLyrics(query)
-                if (response.code() == 429 || response.code() >= 500) {
-                    throw IOException("LRCLIB sedang membatasi permintaan atau tidak tersedia.")
-                }
-                if (response.isSuccessful) {
-                    val candidates = response.body().orEmpty().filter {
-                        !it.plainLyrics.isNullOrBlank() || !it.syncedLyrics.isNullOrBlank()
-                    }
-                    result = candidates.firstOrNull {
-                        it.trackName.equals(song.title, ignoreCase = true) &&
-                            it.artistName.equals(song.artist, ignoreCase = true)
-                    } ?: candidates.firstOrNull()
-                }
-            }
+            // A synced result is more useful for the live player. If no source has
+            // timing data, keep the first validated plain-text result as fallback.
+            val result = candidates.firstOrNull { !it.syncedLyrics.isNullOrBlank() }
+                ?: candidates.firstOrNull { !it.plainLyrics.isNullOrBlank() }
 
             val edit = preferences.edit().putLong("time_$key", now)
             if (result != null) {
@@ -74,6 +61,43 @@ object LyricsRepository {
             edit.apply()
             result
         }
+
+    private suspend fun safeProvider(block: suspend () -> LrclibTrackDto?): LrclibTrackDto? =
+        try {
+            block()?.takeIf { !it.plainLyrics.isNullOrBlank() || !it.syncedLyrics.isNullOrBlank() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+
+    private suspend fun fetchLrclib(song: Song): LrclibTrackDto? {
+        val api = NetworkModule.lrclibApiService
+        val duration = (song.durationMs / 1000L).takeIf { it > 0L }?.toInt()
+        val exactResponse = api.getLyrics(
+            trackName = song.title,
+            artistName = song.artist,
+            albumName = song.album?.takeIf { it.isNotBlank() },
+            durationSeconds = duration
+        )
+        var result = exactResponse.body()
+            ?.takeIf { exactResponse.isSuccessful }
+            ?.takeIf { !it.plainLyrics.isNullOrBlank() || !it.syncedLyrics.isNullOrBlank() }
+        if (result == null && (exactResponse.isSuccessful || exactResponse.code() == 404)) {
+            val query = listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" ")
+            val response = api.searchLyrics(query)
+            if (response.isSuccessful) {
+                val candidates = response.body().orEmpty().filter {
+                    !it.plainLyrics.isNullOrBlank() || !it.syncedLyrics.isNullOrBlank()
+                }
+                result = candidates.firstOrNull {
+                    it.trackName.equals(song.title, ignoreCase = true) &&
+                        it.artistName.equals(song.artist, ignoreCase = true)
+                }
+            }
+        }
+        return result?.copy(provider = "LRCLIB")
+    }
 
     private fun cacheKey(song: Song): String {
         val raw = listOf(song.id, song.title, song.artist, song.album.orEmpty()).joinToString("|")
