@@ -150,7 +150,8 @@ fun SongCoverArtwork(
     thumbnailUrl: String,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(12.dp),
-    isPlaying: Boolean = false
+    isPlaying: Boolean = false,
+    reserveActionSpace: Boolean = false
 ) {
     Box(modifier = modifier.clip(shape)) {
         NexaArtwork(
@@ -289,7 +290,8 @@ fun SquareMediaCard(
                     title = title,
                     thumbnailUrl = thumbnailUrl,
                     modifier = Modifier.fillMaxSize(),
-                    shape = shape
+                    shape = shape,
+                    reserveActionSpace = showPlayBadge
                 )
             } else {
                 NexaArtwork(
