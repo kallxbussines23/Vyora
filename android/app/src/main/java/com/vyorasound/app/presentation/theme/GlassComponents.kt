@@ -147,6 +147,56 @@ fun GlassCard(
     }
 }
 
+
+/** Compact selectable glass chip used by library and search filters. */
+@Composable
+fun GlassPill(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable Row.() -> Unit
+) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = modifier
+            .shadow(
+                elevation = if (selected) 8.dp else 4.dp,
+                shape = shape,
+                ambientColor = NexaColors.Accent.copy(alpha = 0.12f),
+                spotColor = Color.Black.copy(alpha = 0.16f)
+            )
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    if (selected) listOf(
+                        NexaColors.GlassStrong.copy(alpha = 0.92f),
+                        NexaColors.Primary.copy(alpha = 0.22f),
+                        NexaColors.SurfaceHigh.copy(alpha = 0.82f)
+                    ) else listOf(
+                        NexaColors.Glass.copy(alpha = 0.72f),
+                        NexaColors.Surface.copy(alpha = 0.78f)
+                    )
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = if (selected) 0.78f else 0.48f),
+                        NexaColors.GlassBorderSubtle.copy(alpha = 0.34f)
+                    )
+                ),
+                shape = shape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 15.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        content()
+    }
+}
+
 /** Static skeletons avoid an endless shimmer animation while data is loading. */
 @Composable
 fun ShimmerBox(
