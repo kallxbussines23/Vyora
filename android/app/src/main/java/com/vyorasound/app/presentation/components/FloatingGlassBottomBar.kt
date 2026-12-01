@@ -84,8 +84,15 @@ fun FloatingGlassBottomBar(
                 .size(54.dp)
                 .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = 0.30f), spotColor = Color.Black.copy(alpha = 0.24f))
                 .clip(shape)
-                .background(NexaColors.SurfaceHigh)
-                .border(1.dp, NexaColors.GlassBorderSubtle, shape)
+                .background(Brush.verticalGradient(listOf(
+                    NexaColors.GlassStrong.copy(alpha = 0.92f),
+                    NexaColors.SurfaceHigh.copy(alpha = 0.88f),
+                    NexaColors.Surface.copy(alpha = 0.82f)
+                )))
+                .border(1.dp, Brush.verticalGradient(listOf(
+                    NexaColors.GlassBorder.copy(alpha = 0.92f),
+                    NexaColors.GlassBorderSubtle.copy(alpha = 0.48f)
+                )), shape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
@@ -135,8 +142,15 @@ fun FloatingGlassBottomBar(
             modifier = modifier.fillMaxWidth().height(66.dp)
                 .shadow(9.dp, shape, ambientColor = Color.Black.copy(alpha = 0.34f), spotColor = Color.Black.copy(alpha = 0.24f))
                 .clip(shape)
-                .background(NexaColors.SurfaceHigh)
-                .border(1.dp, NexaColors.GlassBorderSubtle, shape)
+                .background(Brush.verticalGradient(listOf(
+                    NexaColors.GlassStrong.copy(alpha = 0.94f),
+                    NexaColors.SurfaceHigh.copy(alpha = 0.90f),
+                    NexaColors.Surface.copy(alpha = 0.84f)
+                )))
+                .border(1.dp, Brush.verticalGradient(listOf(
+                    NexaColors.GlassBorder.copy(alpha = 0.92f),
+                    NexaColors.GlassBorderSubtle.copy(alpha = 0.48f)
+                )), shape)
                 .padding(horizontal = 5.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
