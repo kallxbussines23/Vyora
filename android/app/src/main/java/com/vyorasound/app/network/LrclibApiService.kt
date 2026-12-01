@@ -17,7 +17,9 @@ data class LrclibTrackDto(
     @Json(name = "duration") val duration: Double? = null,
     @Json(name = "instrumental") val instrumental: Boolean? = null,
     @Json(name = "plainLyrics") val plainLyrics: String? = null,
-    @Json(name = "syncedLyrics") val syncedLyrics: String? = null
+    @Json(name = "syncedLyrics") val syncedLyrics: String? = null,
+    /** Provider name used by the lyrics UI and cache. */
+    val provider: String? = null
 )
 
 interface LrclibApiService {
