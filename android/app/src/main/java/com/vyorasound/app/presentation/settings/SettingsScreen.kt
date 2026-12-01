@@ -59,37 +59,50 @@ fun SettingsScreen(
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.size(42.dp).clip(CircleShape).background(NexaColors.GlassStrong)) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(40.dp).clip(CircleShape).background(NexaColors.GlassStrong)
+            ) {
                 Icon(Icons.Rounded.ArrowBack, "Kembali", tint = NexaColors.TextPrimary)
             }
             Spacer(Modifier.size(12.dp))
-            Text("Pengaturan", style = MaterialTheme.typography.headlineMedium, color = NexaColors.TextPrimary)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Pengaturan", style = MaterialTheme.typography.headlineMedium, color = NexaColors.TextPrimary)
+                Text("Atur pengalaman Vyora", style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary)
+            }
         }
-        Text("AKUN", style = MaterialTheme.typography.labelSmall, color = NexaColors.TextSecondary)
-        SettingsRow(
-            icon = { Icon(Icons.Rounded.Person, null, tint = NexaColors.Primary) },
-            title = "Profil",
-            subtitle = "Nama dan preferensi musik",
-            onClick = onOpenProfile
-        )
-        Text("UNDUHAN", style = MaterialTheme.typography.labelSmall, color = NexaColors.TextSecondary)
-        SettingsRow(
-            icon = { Icon(Icons.Rounded.Download, null, tint = NexaColors.Primary) },
-            title = "Info unduhan",
-            subtitle = if (downloadCount == 0) "Kelola unduhan dan riwayat musik offline" else "$downloadCount aktivitas sedang diproses",
-            onClick = onOpenDownloads
-        )
-        Text("TAMPILAN", style = MaterialTheme.typography.labelSmall, color = NexaColors.TextSecondary)
-        SettingsRow(
-            icon = { Icon(Icons.Rounded.Palette, null, tint = NexaColors.Primary) },
-            title = "Atur Tema/Tampilan",
-            subtitle = "Pilih tampilan Vyora",
-            onClick = onOpenAppearance
-        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SettingsSectionLabel("AKUN")
+            SettingsRow(
+                icon = { Icon(Icons.Rounded.Person, null, tint = NexaColors.TextPrimary) },
+                title = "Profil",
+                subtitle = "Nama dan preferensi musik",
+                onClick = onOpenProfile
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SettingsSectionLabel("PENYIMPANAN")
+            SettingsRow(
+                icon = { Icon(Icons.Rounded.Download, null, tint = NexaColors.TextPrimary) },
+                title = "Info unduhan",
+                subtitle = if (downloadCount == 0) "Kelola unduhan dan riwayat musik offline" else "$downloadCount aktivitas sedang diproses",
+                onClick = onOpenDownloads
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SettingsSectionLabel("TAMPILAN")
+            SettingsRow(
+                icon = { Icon(Icons.Rounded.Palette, null, tint = NexaColors.TextPrimary) },
+                title = "Tema & tampilan",
+                subtitle = "Personalisasi tampilan Vyora",
+                onClick = onOpenAppearance
+            )
+        }
     }
 }
 
@@ -274,22 +287,44 @@ private fun EmptyDownloadCard(title: String, subtitle: String) {
 }
 
 @Composable
+private fun SettingsSectionLabel(label: String) {
+    Text(
+        label,
+        style = MaterialTheme.typography.labelSmall,
+        color = NexaColors.TextSecondary
+    )
+}
+
+@Composable
 private fun SettingsRow(icon: @Composable () -> Unit, title: String, subtitle: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick)
-            .background(NexaColors.SurfaceHigh).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        backgroundAlpha = 0.82f,
+        onClick = onClick
     ) {
-        Box(
-            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(NexaColors.GlassStrong),
-            contentAlignment = Alignment.Center
-        ) { icon() }
-        Spacer(Modifier.size(13.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = NexaColors.TextPrimary, style = MaterialTheme.typography.titleSmall)
-            Text(subtitle, color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(13.dp))
+                    .background(NexaColors.GlassStrong),
+                contentAlignment = Alignment.Center
+            ) { icon() }
+            Spacer(Modifier.size(13.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, color = NexaColors.TextPrimary, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    subtitle,
+                    color = NexaColors.TextSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(Icons.Rounded.ChevronRight, null, tint = NexaColors.TextSecondary)
         }
-        Icon(Icons.Rounded.ChevronRight, null, tint = NexaColors.TextSecondary)
     }
 }
 
