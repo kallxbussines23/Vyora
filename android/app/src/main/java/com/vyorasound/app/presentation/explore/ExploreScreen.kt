@@ -186,7 +186,8 @@ fun ExploreScreen(
                                         onAlbumClick = onOpenAlbum,
                                         onArtistClick = onOpenArtist,
                                         onPlaylistClick = onOpenPlaylist,
-                                        onMoodClick = onOpenMood
+                                        onMoodClick = onOpenMood,
+                                        songTitleOnArtwork = true
                                     )
                                 }
                             }
@@ -240,6 +241,7 @@ fun ExploreScreen(
                             onPlayNext = { onPlayNext(song) },
                             onAddToQueue = { onAddToQueue(song) },
                             onAddToPlaylist = { onAddToPlaylist(song) },
+                            showTitleOnArtwork = true,
                             onOpenArtist = { id -> onOpenArtist(Artist(id = id, name = song.artist)) },
                             onOpenAlbum = { id -> onOpenAlbum(Album(id = id, title = song.album.orEmpty(), artist = song.artist)) },
                             modifier = Modifier.padding(horizontal = 20.dp)
