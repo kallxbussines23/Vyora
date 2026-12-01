@@ -24,7 +24,6 @@ interface MusicRepository {
     suspend fun getPlaylistDetail(browseId: String, continuation: String? = null): Result<PlaylistDetail>
     suspend fun getWatchNext(videoId: String): Result<WatchNextData>
     suspend fun getRelatedSongs(relatedBrowseId: String): Result<List<Song>>
-    suspend fun getLyrics(lyricsBrowseId: String): Result<String?>
     suspend fun getPlaybackStream(videoId: String): Result<PlaybackStream>
     fun registerSongTitle(videoId: String, title: String) {}
     fun invalidateStreamCache(videoId: String) {}
