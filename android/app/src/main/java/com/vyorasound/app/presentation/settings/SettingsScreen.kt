@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -36,8 +36,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vyorasound.app.player.OfflineDownloadProgress
-import com.vyorasound.app.presentation.components.GlassCard
+import com.vyorasound.app.presentation.theme.GlassCard
 import com.vyorasound.app.presentation.theme.NexaColors
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 @Composable
 fun SettingsScreen(
@@ -71,7 +73,7 @@ fun SettingsScreen(
                     Text("Belum ada aktivitas unduhan.", color = NexaColors.TextSecondary)
                 } else {
                     Column(
-                        modifier = Modifier.fillMaxWidth().height( minOf(420.dp, (downloadProgress.size * 84).dp) ),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         downloadProgress.forEach { task ->
