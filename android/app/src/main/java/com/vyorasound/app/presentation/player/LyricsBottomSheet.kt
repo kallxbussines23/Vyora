@@ -58,7 +58,7 @@ private data class TimedLyricLine(val timeMs: Long, val text: String)
 fun LyricsBottomSheet(song: Song, positionMs: Long, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val listState = rememberLazyListState()
     var lyrics by remember(song.id) { mutableStateOf<LrclibTrackDto?>(null) }
     var loading by remember(song.id) { mutableStateOf(true) }
@@ -102,7 +102,7 @@ fun LyricsBottomSheet(song: Song, positionMs: Long, onDismiss: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = screenHeight * 0.84f)
+                .heightIn(min = screenHeight * 0.94f, max = screenHeight)
                 .background(
                     Brush.verticalGradient(
                         listOf(
