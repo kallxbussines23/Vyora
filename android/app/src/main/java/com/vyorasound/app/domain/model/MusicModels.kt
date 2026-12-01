@@ -168,7 +168,6 @@ data class PlaylistDetail(
 
 data class WatchNextData(
     val upNextSongs: List<Song> = emptyList(),
-    val lyricsBrowseId: String? = null,
     val relatedBrowseId: String? = null
 )
 
