@@ -383,8 +383,9 @@ fun NexaAppShell(container: AppContainer) {
                 composable(NexaRoutes.DOWNLOAD_INFO) {
                     DownloadInfoScreen(
                         downloadProgress = downloadProgress,
+                        offlineSongs = offlineSongs,
+                        onDeleteOfflineSong = container.playerController::deleteOfflineSong,
                         onDismissFailedDownload = container.playerController::dismissFailedDownload,
-                        onClearFailedDownloadHistory = container.playerController::clearFailedDownloadHistory,
                         onBack = { navController.popBackStack() }
                     )
                 }
