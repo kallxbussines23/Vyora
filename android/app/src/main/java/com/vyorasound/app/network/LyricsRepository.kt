@@ -37,7 +37,7 @@ object LyricsRepository {
 
             // Strict source priority: YouTube Music first, LRCLIB second.
             // Secondary providers are queried only when both primary sources miss.
-            val youtubeMusic = safeProvider { fetchYouTubeMusic(song) }
+            val youtubeMusic = safeProvider { ExternalLyricsProviders.fetchYouTubeMusic(song) }
             val lrclib = if (youtubeMusic == null) safeProvider { fetchLrclib(song) } else null
             val fallback = if (youtubeMusic == null && lrclib == null) {
                 listOf(
