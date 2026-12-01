@@ -81,14 +81,18 @@ jobs:
             exit 1
           fi
 
-      - name: Generate CI debug signing keystore
+      - name: Restore permanent VYORA signing key
+        env:
+          VYORA_DEBUG_KEYSTORE_BASE64: ${{ secrets.VYORA_DEBUG_KEYSTORE_BASE64 }}
         shell: bash
         run: |
           set -euo pipefail
-          cd "$VYORA_PROJECT_ROOT"
-          if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          if [ -z "${VYORA_DEBUG_KEYSTORE_BASE64:-}" ]; then
+            echo "Missing GitHub Actions secret: VYORA_DEBUG_KEYSTORE_BASE64"
+            exit 1
           fi
+          printf '%s' "$VYORA_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$VYORA_PROJECT_ROOT/debug.keystore"
+          test -s "$VYORA_PROJECT_ROOT/debug.keystore"
 
       - name: Calculate next app version
         id: app_version
