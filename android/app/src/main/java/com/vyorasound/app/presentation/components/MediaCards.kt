@@ -207,7 +207,8 @@ fun ShelfMediaCard(
     onArtistClick: (Artist) -> Unit,
     onPlaylistClick: (Playlist) -> Unit,
     onMoodClick: (MoodCategory) -> Unit,
-    cardWidth: Dp = 152.dp
+    cardWidth: Dp = 152.dp,
+    songTitleOnArtwork: Boolean = false
 ) {
     when (item) {
         is MediaShelfItem.SongItem -> {
@@ -218,7 +219,7 @@ fun ShelfMediaCard(
                 width = cardWidth,
                 isRound = false,
                 showPlayBadge = true,
-                titleOnArtwork = true,
+                titleOnArtwork = songTitleOnArtwork,
                 onClick = { onSongClick(item.song) }
             )
         }
@@ -396,7 +397,7 @@ fun SongRowItem(
     onOpenAlbum: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
     indexBadge: Int? = null,
-    showTitleOnArtwork: Boolean = true
+    showTitleOnArtwork: Boolean = false
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
