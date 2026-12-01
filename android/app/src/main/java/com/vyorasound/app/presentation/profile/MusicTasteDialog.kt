@@ -27,7 +27,7 @@ import com.vyorasound.app.presentation.theme.NexaColors
 
 private val tasteGenres = listOf(
     "Pop", "Indie", "R&B", "Hip-hop", "Rock", "Jazz",
-    "Electronic", "Dangdut", "K-pop", " akustik", "Klasik", "Alternative"
+    "Electronic", "Dangdut", "K-pop", "Akustik", "Klasik", "Alternative"
 )
 
 @Composable
@@ -117,7 +117,7 @@ fun MusicTasteDialog(
 
 @Composable
 private fun StatValue(value: String, label: String) {
-    Column(modifier = Modifier.weight(1f)) {
+    Column {
         Text(value, color = NexaColors.Primary, style = MaterialTheme.typography.titleMedium)
         Text(label, color = NexaColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
     }
