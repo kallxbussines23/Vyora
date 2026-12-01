@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,12 +33,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vyorasound.app.player.PlayerUiState
-import com.vyorasound.app.presentation.theme.GlassCard
 import com.vyorasound.app.presentation.theme.NexaColors
 
 @Composable
@@ -58,126 +58,55 @@ fun MiniPlayer(
         if (song != null) {
             val progress = if (playerState.durationMs > 0L) {
                 (playerState.positionMs.toFloat() / playerState.durationMs.toFloat()).coerceIn(0f, 1f)
-            } else {
-                0f
-            }
-
-            GlassCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("mini_player"),
-                shape = RoundedCornerShape(22.dp),
-                backgroundAlpha = 0.86f,
-                onClick = onOpenNowPlaying
+            } else 0f
+            val shape = RoundedCornerShape(18.dp)
+            Column(
+                modifier = Modifier.fillMaxWidth().clip(shape).background(NexaColors.SurfaceHigh)
+                    .border(1.dp, NexaColors.GlassBorderSubtle, shape)
+                    .clickable(onClick = onOpenNowPlaying).testTag("mini_player")
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        NexaArtwork(
-                            url = song.thumbnailUrl,
-                            contentDescription = song.title,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.size(46.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    NexaArtwork(song.thumbnailUrl, song.title, shape = RoundedCornerShape(11.dp), modifier = Modifier.size(44.dp))
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(song.title, style = MaterialTheme.typography.titleSmall, color = NexaColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            playerState.errorMessage ?: song.artist,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (playerState.errorMessage != null) NexaColors.Error else NexaColors.TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = song.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = NexaColors.TextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = playerState.errorMessage ?: song.artist,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (playerState.errorMessage != null) NexaColors.Error else NexaColors.TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                    }
+                    if (playerState.errorMessage != null) {
+                        IconButton(onClick = onRetry, modifier = Modifier.size(44.dp).testTag("mini_player_retry")) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = "Coba putar ulang", tint = NexaColors.Error)
                         }
-
-                        if (playerState.errorMessage != null) {
-                            IconButton(
-                                onClick = onRetry,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("mini_player_retry")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Refresh,
-                                    contentDescription = "Coba putar ulang",
-                                    tint = NexaColors.Error
-                                )
-                            }
-                        } else {
-                            IconButton(
-                                onClick = onTogglePlayPause,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("mini_player_play_pause")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(NexaColors.Primary.copy(alpha = 0.22f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (playerState.isBuffering && !playerState.isPlaying) {
-                                        CircularProgressIndicator(
-                                            color = NexaColors.Primary,
-                                            strokeWidth = 2.dp,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = if (playerState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                            contentDescription = if (playerState.isPlaying) "Jeda" else "Putar",
-                                            tint = NexaColors.Primary,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
+                    } else {
+                        IconButton(onClick = onTogglePlayPause, modifier = Modifier.size(44.dp).testTag("mini_player_play_pause")) {
+                            Box(Modifier.size(34.dp).clip(CircleShape).background(NexaColors.Primary), contentAlignment = Alignment.Center) {
+                                if (playerState.isBuffering && !playerState.isPlaying) {
+                                    CircularProgressIndicator(color = NexaColors.OnPrimary, strokeWidth = 2.dp, modifier = Modifier.size(17.dp))
+                                } else {
+                                    Icon(
+                                        if (playerState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                        contentDescription = if (playerState.isPlaying) "Jeda" else "Putar",
+                                        tint = NexaColors.OnPrimary,
+                                        modifier = Modifier.size(21.dp)
+                                    )
                                 }
                             }
                         }
-
-                        IconButton(
-                            onClick = onSkipNext,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("mini_player_next")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SkipNext,
-                                contentDescription = "Lagu berikutnya",
-                                tint = NexaColors.TextPrimary
-                            )
-                        }
                     }
-
-                    // Subtle glowing progress indicator along bottom edge
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.5.dp)
-                            .background(NexaColors.Glass)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(progress)
-                                .height(2.5.dp)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(NexaColors.Accent, NexaColors.Primary)
-                                    )
-                                )
-                        )
+                    IconButton(onClick = onSkipNext, modifier = Modifier.size(44.dp).testTag("mini_player_next")) {
+                        Icon(Icons.Rounded.SkipNext, contentDescription = "Lagu berikutnya", tint = NexaColors.TextPrimary)
                     }
+                }
+                Box(Modifier.fillMaxWidth().height(2.dp).background(NexaColors.BackgroundElevated)) {
+                    Box(Modifier.fillMaxWidth(progress).height(2.dp).background(NexaColors.Primary))
                 }
             }
         }
