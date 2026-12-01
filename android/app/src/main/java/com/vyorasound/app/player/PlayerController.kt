@@ -95,6 +95,12 @@ class PlayerController(
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val previousSong = _uiState.value.currentSong
+            if (pendingListeningMs > 0L) {
+                val elapsed = pendingListeningMs
+                pendingListeningMs = 0L
+                scope.launch { dataStore.addListeningTime(elapsed, previousSong) }
+            }
             syncStateFromPlayer()
             val song = mediaItem?.toSong() ?: return
             scope.launch {
@@ -499,7 +505,8 @@ class PlayerController(
         if (pendingListeningMs > 0L) {
             val saveMs = pendingListeningMs
             pendingListeningMs = 0L
-            scope.launch { dataStore.addListeningTime(saveMs) }
+            val activeSong = _uiState.value.currentSong
+            scope.launch { dataStore.addListeningTime(saveMs, activeSong) }
         }
     }
 
