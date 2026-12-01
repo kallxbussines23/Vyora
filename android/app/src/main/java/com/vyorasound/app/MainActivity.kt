@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
 import com.vyorasound.app.presentation.navigation.NexaAppShell
 import com.vyorasound.app.presentation.theme.NexaMusicTheme
 
@@ -18,7 +20,8 @@ class MainActivity : ComponentActivity() {
         )
         val app = application as VyoraApplication
         setContent {
-            NexaMusicTheme {
+            val selectedTheme by app.container.dataStore.selectedThemeFlow.collectAsStateWithLifecycle(initialValue = "default")
+            NexaMusicTheme(themeId = selectedTheme) {
                 NexaAppShell(container = app.container)
             }
         }
