@@ -28,6 +28,9 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.NorthWest
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -84,6 +87,7 @@ fun SearchScreen(
     val history by viewModel.searchHistory.collectAsStateWithLifecycle()
     val likedIds by viewModel.likedSongIds.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
+    var showFilterMenu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
     val filterTabs = listOf(
         SearchFilter.SONGS,
@@ -102,17 +106,9 @@ fun SearchScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column {
-                Text(
-                    text = "Cari",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = NexaColors.TextPrimary
-                )
-            }
-
             GlassCard(
                 shape = RectangleShape,
                 backgroundAlpha = 1f
@@ -172,22 +168,35 @@ fun SearchScreen(
             }
         }
 
-        // Filter Tab
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(bottom = 10.dp)
-        ) {
-            items(filterTabs, key = { it.name }) { filter ->
-                SearchFilterChip(
-                    label = filter.label,
-                    selected = uiState.selectedFilter == filter,
-                    onClick = {
-                        keyboard?.hide()
-                        viewModel.selectFilter(filter)
-                    },
-                    modifier = Modifier.testTag("search_tab_${filter.name.lowercase()}")
-                )
+        // Keep the filter compact; categories appear only when requested.
+        Box(modifier = Modifier.padding(start = 20.dp, bottom = 4.dp)) {
+            androidx.compose.material3.Surface(
+                onClick = { showFilterMenu = true },
+                shape = RoundedCornerShape(50),
+                color = NexaColors.SurfaceHigh.copy(alpha = 0.78f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, NexaColors.GlassBorderSubtle)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Icon(Icons.Rounded.Tune, contentDescription = "Filter", tint = NexaColors.Primary, modifier = Modifier.size(17.dp))
+                    Text(uiState.selectedFilter.label, style = MaterialTheme.typography.labelMedium, color = NexaColors.TextPrimary)
+                    Icon(Icons.Rounded.NorthWest, contentDescription = null, tint = NexaColors.TextSecondary, modifier = Modifier.size(13.dp))
+                }
+            }
+            DropdownMenu(expanded = showFilterMenu, onDismissRequest = { showFilterMenu = false }) {
+                filterTabs.forEach { filter ->
+                    DropdownMenuItem(
+                        text = { Text(filter.label) },
+                        onClick = {
+                            keyboard?.hide()
+                            viewModel.selectFilter(filter)
+                            showFilterMenu = false
+                        }
+                    )
+                }
             }
         }
 
