@@ -219,58 +219,48 @@ fun NowPlayingScreen(
             return@Box
         }
 
+        var isVideoMode by remember(song.id) { mutableStateOf(false) }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 12.dp)
-                .widthIn(max = 560.dp)
-                .align(Alignment.Center),
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top Header
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Sedang diputar",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = NexaColors.TextPrimary
+                    )
+                    Text(
+                        text = song.album?.takeIf { it.isNotBlank() } ?: "Vyora Player",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = NexaColors.TextPrimary,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 IconButton(
                     onClick = onClose,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(NexaColors.Glass)
-                        .testTag("now_playing_close")
+                    modifier = Modifier.size(44.dp).clip(CircleShape).background(NexaColors.Glass)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = "Minimize player",
-                        tint = NexaColors.TextPrimary,
-                        modifier = Modifier.size(28.dp)
-                    )
+                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Minimize player", tint = NexaColors.TextPrimary)
                 }
-
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "SEDANG DIPUTAR",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = NexaColors.Primary
-                    )
-                    if (!song.album.isNullOrBlank()) {
-                        Text(
-                            text = song.album,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NexaColors.TextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 200.dp)
-                        )
-                    }
-                }
-
                 Box {
-                    IconButton(onClick = { showMoreMenu = true }, modifier = Modifier.size(48.dp).clip(CircleShape).background(NexaColors.Glass).testTag("now_playing_more")) {
+                    IconButton(
+                        onClick = { showMoreMenu = true },
+                        modifier = Modifier.size(44.dp).clip(CircleShape).background(NexaColors.Glass)
+                    ) {
                         Icon(Icons.Rounded.MoreVert, contentDescription = "Opsi lainnya", tint = NexaColors.TextPrimary)
                     }
                     DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
@@ -294,149 +284,95 @@ fun NowPlayingScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.weight(0.6f))
-
-            // Large Album Artwork in Glass Frame
-            GlassCard(
-                shape = RoundedCornerShape(30.dp),
-                backgroundAlpha = 0.35f,
-                modifier = Modifier
-                    .fillMaxWidth(0.86f)
-                    .aspectRatio(1f)
-                    .scale(artScale)
-                    .shadow(
-                        elevation = 28.dp,
-                        shape = RoundedCornerShape(30.dp),
-                        spotColor = NexaColors.Primary.copy(alpha = 0.35f)
-                    )
+            Box(
+                modifier = Modifier.fillMaxWidth().height(410.dp),
+                contentAlignment = Alignment.BottomCenter
             ) {
-                NexaArtwork(
-                    url = song.thumbnailUrl,
-                    contentDescription = song.title,
-                    shape = RoundedCornerShape(30.dp),
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-
-            NowPlayingLyricsPreview(
-                song = song,
-                positionMs = playerState.positionMs
-            )
-
-            Spacer(modifier = Modifier.weight(0.25f))
-
-            // Song Title, Artist, Like & Playlist buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = song.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = NexaColors.TextPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Clip
+                if (!isVideoMode) {
+                    NexaArtwork(
+                        url = song.thumbnailUrl,
+                        contentDescription = song.title,
+                        shape = RectangleShape,
+                        modifier = Modifier.fillMaxSize()
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = song.artist,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = NexaColors.TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable(enabled = !song.artistId.isNullOrBlank()) {
-                            song.artistId?.let { id ->
-                                onClose()
-                                onOpenArtist(Artist(id = id, name = song.artist))
-                            }
-                        }
-                    )
-                }
-
-                IconButton(
-                    onClick = { onToggleLike(song) },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("now_playing_like")
-                ) {
-                    Icon(
-                        imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = if (isLiked) "Unlike song" else "Like song",
-                        tint = if (isLiked) NexaColors.Primary else NexaColors.TextSecondary,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
-
-
-            }
-
-            if (playerState.errorMessage != null) {
-                Spacer(modifier = Modifier.height(10.dp))
-                GlassCard(
-                    shape = RoundedCornerShape(16.dp),
-                    backgroundAlpha = 0.65f,
-                    onClick = if (playerState.requiresOptionalLogin && onSignInYouTube != null) null else onRetry,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(NexaColors.Surface),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = playerState.errorMessage,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = NexaColors.Error,
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(
-                                onClick = onRetry,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("now_playing_retry")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Refresh,
-                                    contentDescription = "Coba lagi",
-                                    tint = NexaColors.Primary
-                                )
-                            }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = NexaColors.TextSecondary, modifier = Modifier.size(42.dp))
+                            Spacer(Modifier.height(10.dp))
+                            Text("Video musik belum tersedia", color = NexaColors.TextPrimary, style = MaterialTheme.typography.titleMedium)
+                            Text("Pemutaran audio tetap berjalan", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                         }
-                        if (playerState.requiresOptionalLogin && onSignInYouTube != null) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Button(
-                                    onClick = onSignInYouTube,
-                                    shape = RoundedCornerShape(50),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = NexaColors.Primary,
-                                        contentColor = NexaColors.OnPrimary
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("now_playing_login_youtube")
-                                ) {
-                                    Text("Masuk YouTube", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
+                    }
+                }
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(190.dp).background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, NexaColors.Background.copy(alpha = 0.72f), NexaColors.Background)
+                        )
+                    )
+                )
+                Row(
+                    modifier = Modifier.padding(bottom = 12.dp).clip(RoundedCornerShape(30.dp))
+                        .background(NexaColors.GlassStrong.copy(alpha = 0.82f))
+                        .padding(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf("Audio", "Video").forEachIndexed { index, label ->
+                        val selected = isVideoMode == (index == 1)
+                        Box(
+                            modifier = Modifier.clip(RoundedCornerShape(26.dp))
+                                .background(if (selected) NexaColors.SurfaceHigh else Color.Transparent)
+                                .clickable { isVideoMode = index == 1 }
+                                .padding(horizontal = 30.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(label, color = if (selected) NexaColors.TextPrimary else NexaColors.TextSecondary, style = MaterialTheme.typography.titleSmall)
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(song.title, style = MaterialTheme.typography.headlineSmall, color = NexaColors.TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        song.artist,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = NexaColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable(enabled = !song.artistId.isNullOrBlank()) {
+                            song.artistId?.let { id -> onClose(); onOpenArtist(Artist(id = id, name = song.artist)) }
+                        }
+                    )
+                }
+                IconButton(onClick = { onToggleLike(song) }, modifier = Modifier.size(52.dp).clip(CircleShape).background(NexaColors.Glass)) {
+                    Icon(if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, contentDescription = "Sukai lagu", tint = if (isLiked) NexaColors.Primary else NexaColors.TextPrimary, modifier = Modifier.size(25.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+                IconButton(onClick = { showMoreMenu = true }, modifier = Modifier.size(52.dp).clip(CircleShape).background(NexaColors.Glass)) {
+                    Icon(Icons.Rounded.MoreVert, contentDescription = "Opsi lagu", tint = NexaColors.TextPrimary)
+                }
+            }
 
-            // Seek Bar
+            Text(
+                "Saran lain untuk didengar",
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.titleMedium,
+                color = NexaColors.TextSecondary
+            )
+
+            Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                NowPlayingLyricsPreview(song = song, positionMs = playerState.positionMs)
+            }
+
             val durationMs = playerState.durationMs.coerceAtLeast(1L)
             var isDragging by remember { mutableStateOf(false) }
             var dragFraction by remember { mutableFloatStateOf(0f) }
@@ -445,158 +381,98 @@ fun NowPlayingScreen(
 
             Slider(
                 value = sliderValue,
-                onValueChange = { fraction ->
-                    isDragging = true
-                    dragFraction = fraction
-                },
+                onValueChange = { fraction -> isDragging = true; dragFraction = fraction },
                 onValueChangeFinished = {
-                    val targetMs = (dragFraction * durationMs).toLong()
-                    onSeekTo(targetMs)
+                    onSeekTo((dragFraction * durationMs).toLong())
                     isDragging = false
                 },
                 colors = SliderDefaults.colors(
-                    thumbColor = NexaColors.Primary,
-                    activeTrackColor = NexaColors.Primary,
+                    thumbColor = NexaColors.TextPrimary,
+                    activeTrackColor = NexaColors.TextPrimary,
                     inactiveTrackColor = NexaColors.GlassStrong
                 ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("now_playing_seekbar")
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).testTag("now_playing_seekbar")
             )
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 26.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                val displayedMs = if (isDragging) (dragFraction * durationMs).toLong() else playerState.positionMs
-                Text(
-                    text = TimeUtils.formatDuration(displayedMs),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = NexaColors.TextSecondary
-                )
-                Text(
-                    text = TimeUtils.formatDuration(playerState.durationMs),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = NexaColors.TextSecondary
-                )
+                val shown = if (isDragging) (dragFraction * durationMs).toLong() else playerState.positionMs
+                Text(TimeUtils.formatDuration(shown), style = MaterialTheme.typography.labelMedium, color = NexaColors.TextSecondary)
+                Text("-${TimeUtils.formatDuration((playerState.durationMs - shown).coerceAtLeast(0L))}", style = MaterialTheme.typography.labelMedium, color = NexaColors.TextSecondary)
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Glassmorphism Controls Deck
-            GlassCard(
-                shape = RoundedCornerShape(28.dp),
-                backgroundAlpha = 0.58f,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = onToggleShuffle,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("now_playing_shuffle")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Shuffle,
-                            contentDescription = "Shuffle",
-                            tint = if (playerState.shuffleEnabled) NexaColors.Primary else NexaColors.TextSecondary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onSkipPrevious,
-                        modifier = Modifier
-                            .size(52.dp)
-                            .testTag("now_playing_prev")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SkipPrevious,
-                            contentDescription = "Previous",
-                            tint = NexaColors.TextPrimary,
-                            modifier = Modifier.size(34.dp)
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(68.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(NexaColors.Primary, NexaColors.Accent)
-                                )
-                            )
-                            .clickable(onClick = onTogglePlayPause)
-                            .testTag("now_playing_play_pause"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (playerState.isBuffering && !playerState.isPlaying) {
-                            CircularProgressIndicator(
-                                color = NexaColors.OnPrimary,
-                                strokeWidth = 2.5.dp,
-                                modifier = Modifier.size(28.dp)
-                            )
-                        } else {
-                            Icon(
-                                imageVector = if (playerState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (playerState.isPlaying) "Pause" else "Play",
-                                tint = NexaColors.OnPrimary,
-                                modifier = Modifier.size(36.dp)
-                            )
+            if (playerState.errorMessage != null) {
+                Spacer(Modifier.height(10.dp))
+                GlassCard(shape = RoundedCornerShape(16.dp), backgroundAlpha = 0.65f, onClick = if (playerState.requiresOptionalLogin && onSignInYouTube != null) null else onRetry, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(playerState.errorMessage, color = NexaColors.Error, style = MaterialTheme.typography.bodySmall)
+                        if (playerState.requiresOptionalLogin && onSignInYouTube != null) {
+                            Button(onClick = onSignInYouTube, modifier = Modifier.fillMaxWidth()) { Text("Masuk YouTube") }
                         }
-                    }
-
-                    IconButton(
-                        onClick = onSkipNext,
-                        modifier = Modifier
-                            .size(52.dp)
-                            .testTag("now_playing_next")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SkipNext,
-                            contentDescription = "Next",
-                            tint = NexaColors.TextPrimary,
-                            modifier = Modifier.size(34.dp)
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onCycleRepeat,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("now_playing_repeat")
-                    ) {
-                        val icon = if (playerState.repeatMode == RepeatMode.ONE) {
-                            Icons.Rounded.RepeatOne
-                        } else {
-                            Icons.Rounded.Repeat
-                        }
-                        val tint = if (playerState.repeatMode != RepeatMode.OFF) {
-                            NexaColors.Primary
-                        } else {
-                            NexaColors.TextSecondary
-                        }
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = "Repeat mode",
-                            tint = tint,
-                            modifier = Modifier.size(22.dp)
-                        )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onToggleShuffle, modifier = Modifier.testTag("now_playing_shuffle")) {
+                    Icon(Icons.Rounded.Shuffle, contentDescription = "Acak", tint = if (playerState.shuffleEnabled) NexaColors.Primary else NexaColors.TextSecondary, modifier = Modifier.size(26.dp))
+                }
+                IconButton(onClick = onSkipPrevious, modifier = Modifier.size(56.dp).testTag("now_playing_prev")) {
+                    Icon(Icons.Rounded.SkipPrevious, contentDescription = "Sebelumnya", tint = NexaColors.TextPrimary, modifier = Modifier.size(40.dp))
+                }
+                Box(
+                    modifier = Modifier.size(76.dp).clip(CircleShape).background(NexaColors.TextPrimary)
+                        .clickable(onClick = onTogglePlayPause).testTag("now_playing_play_pause"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (playerState.isBuffering && !playerState.isPlaying) {
+                        CircularProgressIndicator(color = NexaColors.Background, strokeWidth = 2.5.dp, modifier = Modifier.size(30.dp))
+                    } else {
+                        Icon(if (playerState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (playerState.isPlaying) "Jeda" else "Putar", tint = NexaColors.Background, modifier = Modifier.size(42.dp))
+                    }
+                }
+                IconButton(onClick = onSkipNext, modifier = Modifier.size(56.dp).testTag("now_playing_next")) {
+                    Icon(Icons.Rounded.SkipNext, contentDescription = "Berikutnya", tint = NexaColors.TextPrimary, modifier = Modifier.size(40.dp))
+                }
+                IconButton(onClick = onCycleRepeat, modifier = Modifier.testTag("now_playing_repeat")) {
+                    Icon(
+                        if (playerState.repeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                        contentDescription = "Ulangi",
+                        tint = if (playerState.repeatMode != RepeatMode.OFF) NexaColors.Primary else NexaColors.TextSecondary,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 42.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { showLyricsSheet = true }) {
+                    Icon(Icons.Rounded.Lyrics, contentDescription = "Lirik", tint = NexaColors.TextSecondary, modifier = Modifier.size(26.dp))
+                }
+                IconButton(onClick = { showQueueSheet = true }) {
+                    Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Antrean", tint = NexaColors.TextSecondary, modifier = Modifier.size(26.dp))
+                }
+                IconButton(onClick = {
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, "${song.title} — ${song.artist}")
+                    }
+                    context.startActivity(Intent.createChooser(sendIntent, "Bagikan lagu"))
+                }) {
+                    Icon(Icons.Rounded.Share, contentDescription = "Bagikan", tint = NexaColors.TextSecondary, modifier = Modifier.size(26.dp))
+                }
+            }
         }
+
     }
 
     if (showDownloadInfo) {
