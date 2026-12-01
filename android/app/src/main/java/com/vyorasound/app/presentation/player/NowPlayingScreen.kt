@@ -745,4 +745,3 @@ fun NowPlayingScreen(
         )
     }
 }
-}
