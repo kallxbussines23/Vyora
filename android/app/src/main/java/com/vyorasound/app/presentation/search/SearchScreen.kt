@@ -368,7 +368,8 @@ fun SearchScreen(
                                             onToggleLike = { onToggleLike(media.song) },
                                             onPlayNext = { onPlayNext(media.song) },
                                             onAddToQueue = { onAddToQueue(media.song) },
-                                            onAddToPlaylist = { onAddToPlaylist(media.song) }
+                                            onAddToPlaylist = { onAddToPlaylist(media.song) },
+                                            showTitleOnArtwork = false
                                         )
                                     }
                                     is MediaShelfItem.ArtistItem -> {
@@ -475,6 +476,7 @@ fun SearchScreen(
                                 onPlayNext = { onPlayNext(song) },
                                 onAddToQueue = { onAddToQueue(song) },
                                 onAddToPlaylist = { onAddToPlaylist(song) },
+                                showTitleOnArtwork = false,
                                 onOpenArtist = { id -> onOpenArtist(Artist(id = id, name = song.artist)) },
                                 onOpenAlbum = { id -> onOpenAlbum(Album(id = id, title = song.album.orEmpty(), artist = song.artist)) }
                             )
