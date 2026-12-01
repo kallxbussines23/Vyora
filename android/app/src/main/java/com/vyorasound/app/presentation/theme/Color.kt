@@ -19,11 +19,12 @@ private val DefaultPalette = VyoraPalette(
     Color(0xFFB7B2C2), Color(0xFFFF8198), Color(0xFF72D8C2)
 )
 
+// Liquid Glass uses translucent surfaces so the background subtly shows through.
 private val LiquidGlassPalette = VyoraPalette(
-    Color(0xFF100B1D), Color(0xFF171027), Color(0xFF211833), Color(0xFF2C2141),
-    Color(0x20FFFFFF), Color(0x34FFFFFF), Color(0x4DFFFFFF), Color(0x26FFFFFF),
-    Color(0xFFD9C7FF), Color(0xFF9B7BFF), Color(0xFF21132F), Color(0xFFF8F4FF),
-    Color(0xFFC3B6D5), Color(0xFFFF91AE), Color(0xFF83E2D0)
+    Color(0xFF100B1D), Color(0xFF171027), Color(0xB8211832), Color(0xCC302346),
+    Color(0x24FFFFFF), Color(0x38FFFFFF), Color(0x70FFFFFF), Color(0x35FFFFFF),
+    Color(0xFFE5D8FF), Color(0xFFAA8CFF), Color(0xFF21132F), Color(0xFFFBF8FF),
+    Color(0xFFD0C4E0), Color(0xFFFF91AE), Color(0xFF83E2D0)
 )
 
 object NexaColors {
