@@ -85,7 +85,10 @@ fun ExploreScreen(
                 Column {
                     Text(
                         text = "Jelajahi",
-                        style = MaterialTheme.typography.displaySmall,
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            letterSpacing = (-0.5).sp
+                        ),
                         color = NexaColors.TextPrimary
                     )
                 }
