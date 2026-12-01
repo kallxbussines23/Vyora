@@ -41,6 +41,7 @@ object LyricsRepository {
 
             val candidates = coroutineScope {
                 listOf(
+                    async { safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchBetterLyricsTtml(song) } } },
                     async { safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchBetterLyricsKugou(song) } } },
                     async { safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchLyricsPlus(song) } } },
                     async { safeProvider { fetchLrclib(song) } },
