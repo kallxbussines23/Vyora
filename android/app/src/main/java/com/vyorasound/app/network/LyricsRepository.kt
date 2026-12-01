@@ -4,6 +4,8 @@ import android.content.Context
 import com.vyorasound.app.domain.model.Song
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -39,11 +41,11 @@ object LyricsRepository {
 
             val candidates = coroutineScope {
                 listOf(
-                    async { safeProvider { ExternalLyricsProviders.fetchBetterLyricsKugou(song) } },
-                    async { safeProvider { ExternalLyricsProviders.fetchLyricsPlus(song) } },
+                    async { safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchBetterLyricsKugou(song) } } },
+                    async { safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchLyricsPlus(song) } } },
                     async { safeProvider { fetchLrclib(song) } },
-                    async { safeProvider { ExternalLyricsProviders.fetchPaxsenixYoutube(song) } },
-                    async { safeProvider { ExternalLyricsProviders.fetchYouTubeMusic(song) } }
+                    async { safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchPaxsenixYoutube(song) } } },
+                    async { safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchYouTubeMusic(song) } } }
                 ).awaitAll().filterNotNull()
             }
 
