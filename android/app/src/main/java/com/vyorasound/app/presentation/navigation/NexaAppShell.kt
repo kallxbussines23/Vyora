@@ -290,6 +290,7 @@ fun NexaAppShell(container: AppContainer) {
                 composable(NexaTab.HOME.route) {
                     HomeScreen(
                         viewModel = homeViewModel,
+                        profileName = profileName,
                         currentSongId = playerState.currentSong?.id,
                         onPlaySong = onPlaySong,
                         onPlayNext = container.playerController::playNext,
