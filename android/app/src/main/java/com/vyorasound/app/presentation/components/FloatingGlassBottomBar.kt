@@ -2,24 +2,16 @@ package com.vyorasound.app.presentation.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
@@ -29,11 +21,16 @@ import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,57 +59,62 @@ fun FloatingGlassBottomBar(
     onTabSelected: (NexaTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(22.dp)
-    val selectedIndex = NexaTab.entries.indexOfFirst { it.route == currentRoute }
+    var menuExpanded by remember { mutableStateOf(false) }
+    val activeTab = NexaTab.entries.firstOrNull { it.route == currentRoute } ?: NexaTab.HOME
+    val tint by animateColorAsState(
+        targetValue = NexaColors.Primary,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "active_nav_tint"
+    )
+    val shape = CircleShape
 
     Box(
-        modifier = modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 9.dp),
+        modifier = modifier
+            .size(54.dp)
+            .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = 0.30f), spotColor = Color.Black.copy(alpha = 0.24f))
+            .clip(shape)
+            .background(NexaColors.SurfaceHigh)
+            .border(1.dp, NexaColors.GlassBorderSubtle, shape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { menuExpanded = true }
+            .testTag("nav_active_menu"),
         contentAlignment = Alignment.Center
     ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth().height(66.dp)
-                .shadow(9.dp, shape, ambientColor = Color.Black.copy(alpha = 0.34f), spotColor = Color.Black.copy(alpha = 0.24f))
-                .clip(shape)
-                .background(NexaColors.SurfaceHigh)
-                .border(1.dp, NexaColors.GlassBorderSubtle, shape)
-                .padding(horizontal = 5.dp, vertical = 4.dp)
+        Icon(
+            imageVector = activeTab.selectedIcon,
+            contentDescription = "Navigasi: ${activeTab.label}",
+            tint = tint,
+            modifier = Modifier.size(25.dp)
+        )
+
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            modifier = Modifier.background(NexaColors.SurfaceHigh)
         ) {
-            val itemWidth = maxWidth / NexaTab.entries.size
-            val indicatorOffset by animateDpAsState(
-                targetValue = if (selectedIndex >= 0) itemWidth * selectedIndex + (itemWidth - 24.dp) / 2 else -itemWidth,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
-                label = "nav_indicator_position"
-            )
-            if (selectedIndex >= 0) {
-                Box(
-                    modifier = Modifier.offset(x = indicatorOffset).align(Alignment.BottomStart).padding(bottom = 2.dp)
-                        .size(width = 24.dp, height = 3.dp).clip(RoundedCornerShape(2.dp)).background(NexaColors.Primary)
-                )
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                NexaTab.entries.forEach { tab ->
-                    val selected = currentRoute == tab.route
-                    val tint by animateColorAsState(
-                        targetValue = if (selected) NexaColors.Primary else NexaColors.TextSecondary,
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                        label = "nav_tint_${tab.route}"
-                    )
-                    Column(
-                        modifier = Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(15.dp))
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onTabSelected(tab) }
-                            .testTag("nav_${tab.route}"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
+            NexaTab.entries.forEach { tab ->
+                val selected = tab == activeTab
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            tab.label,
+                            color = if (selected) NexaColors.Primary else MaterialTheme.colorScheme.onSurface
+                        )
+                    },
+                    leadingIcon = {
                         Icon(
                             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                            contentDescription = tab.label,
-                            tint = tint,
-                            modifier = Modifier.size(if (selected) 23.dp else 21.dp)
+                            contentDescription = null,
+                            tint = if (selected) NexaColors.Primary else NexaColors.TextSecondary
                         )
-                        Text(tab.label, color = tint, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onTabSelected(tab)
                     }
-                }
+                )
             }
         }
     }

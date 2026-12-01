@@ -36,6 +36,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -356,21 +359,16 @@ fun NexaAppShell(container: AppContainer) {
                 }
             }
 
-            // Floating Mini Player + Floating Glass Bottom Bar
-            Column(
+            // Compact floating dock: active-tab orb beside the mini player.
+            Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(9.dp)
             ) {
-                MiniPlayer(
-                    playerState = playerState,
-                    onOpenNowPlaying = { nowPlayingOpen = true },
-                    onTogglePlayPause = container.playerController::togglePlayPause,
-                    onSkipNext = container.playerController::skipToNext,
-                    onRetry = container.playerController::retryCurrent,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-
                 FloatingGlassBottomBar(
                     currentRoute = currentRoute,
                     onTabSelected = { tab ->
@@ -382,6 +380,15 @@ fun NexaAppShell(container: AppContainer) {
                             restoreState = true
                         }
                     }
+                )
+
+                MiniPlayer(
+                    playerState = playerState,
+                    onOpenNowPlaying = { nowPlayingOpen = true },
+                    onTogglePlayPause = container.playerController::togglePlayPause,
+                    onSkipNext = container.playerController::skipToNext,
+                    onRetry = container.playerController::retryCurrent,
+                    modifier = Modifier.weight(1f)
                 )
             }
 

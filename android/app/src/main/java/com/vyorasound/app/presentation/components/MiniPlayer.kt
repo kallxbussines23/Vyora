@@ -61,18 +61,37 @@ fun MiniPlayer(
             } else 0f
             val shape = RoundedCornerShape(18.dp)
             Column(
-                modifier = Modifier.fillMaxWidth().clip(shape).background(NexaColors.SurfaceHigh)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(62.dp)
+                    .clip(shape)
+                    .background(NexaColors.SurfaceHigh)
                     .border(1.dp, NexaColors.GlassBorderSubtle, shape)
-                    .clickable(onClick = onOpenNowPlaying).testTag("mini_player")
+                    .clickable(onClick = onOpenNowPlaying)
+                    .testTag("mini_player")
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    NexaArtwork(song.thumbnailUrl, song.title, shape = RoundedCornerShape(11.dp), modifier = Modifier.size(44.dp))
-                    Spacer(Modifier.width(11.dp))
+                    NexaArtwork(
+                        song.thumbnailUrl,
+                        song.title,
+                        shape = RoundedCornerShape(11.dp),
+                        modifier = Modifier.size(40.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(song.title, style = MaterialTheme.typography.titleSmall, color = NexaColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            song.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = NexaColors.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         Text(
                             playerState.errorMessage ?: song.artist,
                             style = MaterialTheme.typography.bodySmall,
@@ -82,26 +101,26 @@ fun MiniPlayer(
                         )
                     }
                     if (playerState.errorMessage != null) {
-                        IconButton(onClick = onRetry, modifier = Modifier.size(44.dp).testTag("mini_player_retry")) {
+                        IconButton(onClick = onRetry, modifier = Modifier.size(40.dp).testTag("mini_player_retry")) {
                             Icon(Icons.Rounded.Refresh, contentDescription = "Coba putar ulang", tint = NexaColors.Error)
                         }
                     } else {
-                        IconButton(onClick = onTogglePlayPause, modifier = Modifier.size(44.dp).testTag("mini_player_play_pause")) {
-                            Box(Modifier.size(34.dp).clip(CircleShape).background(NexaColors.Primary), contentAlignment = Alignment.Center) {
+                        IconButton(onClick = onTogglePlayPause, modifier = Modifier.size(40.dp).testTag("mini_player_play_pause")) {
+                            Box(Modifier.size(32.dp).clip(CircleShape).background(NexaColors.Primary), contentAlignment = Alignment.Center) {
                                 if (playerState.isBuffering && !playerState.isPlaying) {
-                                    CircularProgressIndicator(color = NexaColors.OnPrimary, strokeWidth = 2.dp, modifier = Modifier.size(17.dp))
+                                    CircularProgressIndicator(color = NexaColors.OnPrimary, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                                 } else {
                                     Icon(
                                         if (playerState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                         contentDescription = if (playerState.isPlaying) "Jeda" else "Putar",
                                         tint = NexaColors.OnPrimary,
-                                        modifier = Modifier.size(21.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
                         }
                     }
-                    IconButton(onClick = onSkipNext, modifier = Modifier.size(44.dp).testTag("mini_player_next")) {
+                    IconButton(onClick = onSkipNext, modifier = Modifier.size(40.dp).testTag("mini_player_next")) {
                         Icon(Icons.Rounded.SkipNext, contentDescription = "Lagu berikutnya", tint = NexaColors.TextPrimary)
                     }
                 }
