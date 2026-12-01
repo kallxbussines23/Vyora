@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -32,6 +34,11 @@ class VyoraDataStore(
         val SEARCH_HISTORY = stringPreferencesKey("search_history_json")
         val SHUFFLE_ENABLED = booleanPreferencesKey("shuffle_enabled")
         val REPEAT_MODE = stringPreferencesKey("repeat_mode")
+        val TASTE_SETUP_DONE = booleanPreferencesKey("taste_setup_done")
+        val PREFERRED_GENRES = stringPreferencesKey("preferred_genres_json")
+        val PREFERRED_ARTISTS = stringPreferencesKey("preferred_artists_json")
+        val TOTAL_LISTENING_MS = longPreferencesKey("total_listening_ms")
+        val TOTAL_PLAYS = intPreferencesKey("total_plays")
     }
 
     private val songListAdapter = moshi.adapter<List<Song>>(
@@ -77,6 +84,12 @@ class VyoraDataStore(
     val shuffleEnabledFlow: Flow<Boolean> = context.vyoraDataStore.data.map { prefs ->
         prefs[Keys.SHUFFLE_ENABLED] ?: false
     }
+
+    val tasteSetupDoneFlow: Flow<Boolean> = context.vyoraDataStore.data.map { it[Keys.TASTE_SETUP_DONE] ?: false }
+    val preferredGenresFlow: Flow<List<String>> = context.vyoraDataStore.data.map { decodeList(it[Keys.PREFERRED_GENRES], stringListAdapter) }
+    val preferredArtistsFlow: Flow<List<String>> = context.vyoraDataStore.data.map { decodeList(it[Keys.PREFERRED_ARTISTS], stringListAdapter) }
+    val totalListeningMsFlow: Flow<Long> = context.vyoraDataStore.data.map { it[Keys.TOTAL_LISTENING_MS] ?: 0L }
+    val totalPlaysFlow: Flow<Int> = context.vyoraDataStore.data.map { it[Keys.TOTAL_PLAYS] ?: 0 }
 
     val repeatModeFlow: Flow<RepeatMode> = context.vyoraDataStore.data.map { prefs ->
         val raw = prefs[Keys.REPEAT_MODE]
@@ -124,6 +137,23 @@ class VyoraDataStore(
             val current = decodeList(prefs[Keys.SEARCH_HISTORY], stringListAdapter)
             prefs[Keys.SEARCH_HISTORY] = stringListAdapter.toJson(transform(current).take(20))
         }
+    }
+
+    suspend fun saveMusicTaste(genres: List<String>, artists: List<String>) {
+        context.vyoraDataStore.edit { prefs ->
+            prefs[Keys.PREFERRED_GENRES] = stringListAdapter.toJson(genres.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(12))
+            prefs[Keys.PREFERRED_ARTISTS] = stringListAdapter.toJson(artists.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(20))
+            prefs[Keys.TASTE_SETUP_DONE] = true
+        }
+    }
+
+    suspend fun addListeningTime(milliseconds: Long) {
+        if (milliseconds <= 0L) return
+        context.vyoraDataStore.edit { prefs -> prefs[Keys.TOTAL_LISTENING_MS] = (prefs[Keys.TOTAL_LISTENING_MS] ?: 0L) + milliseconds }
+    }
+
+    suspend fun recordPlay() {
+        context.vyoraDataStore.edit { prefs -> prefs[Keys.TOTAL_PLAYS] = (prefs[Keys.TOTAL_PLAYS] ?: 0) + 1 }
     }
 
     suspend fun setShuffleEnabled(enabled: Boolean) {
