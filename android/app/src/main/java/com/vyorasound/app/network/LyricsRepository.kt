@@ -2,18 +2,15 @@ package com.vyorasound.app.network
 
 import android.content.Context
 import com.vyorasound.app.domain.model.Song
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Multi-source lyrics chain with persistent cache.
- * Synchronized sources are preferred; YouTube Music plain lyrics remain a fallback.
+ * LRCLIB-only lyrics lookup with persistent positive and negative caching.
  */
 object LyricsRepository {
-    private const val PREFS = "vyora_lyrics_cache_v2"
+    // New namespace prevents lyrics cached from the removed providers being reused.
+    private const val PREFS = "vyora_lrclib_cache_v3"
     private const val POSITIVE_TTL = 30L * 24L * 60L * 60L * 1000L
     private const val NEGATIVE_TTL = 6L * 60L * 60L * 1000L
     private val mutex = Mutex()
@@ -24,6 +21,7 @@ object LyricsRepository {
             val key = cacheKey(song)
             val adapter = NetworkModule.moshi.adapter(LrclibTrackDto::class.java)
             val now = System.currentTimeMillis()
+
             if (!forceRefresh) {
                 val cachedAt = preferences.getLong("time_$key", 0L)
                 val cachedJson = preferences.getString("data_$key", null)
@@ -35,20 +33,7 @@ object LyricsRepository {
                 }
             }
 
-            // Strict source priority: YouTube Music first, LRCLIB second.
-            // Secondary providers are queried only when both primary sources miss.
-            val youtubeMusic = safeProvider { ExternalLyricsProviders.fetchYouTubeMusic(song) }
-            val lrclib = if (youtubeMusic == null) safeProvider { fetchLrclib(song) } else null
-            val fallback = if (youtubeMusic == null && lrclib == null) {
-                listOf(
-                    safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchBetterLyricsTtml(song) } },
-                    safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchBetterLyricsKugou(song) } },
-                    safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchLyricsPlus(song) } },
-                    safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchPaxsenixYoutube(song) } }
-                ).firstNotNullOfOrNull { it }
-            } else null
-            val result = youtubeMusic ?: lrclib ?: fallback
-
+            val result = runCatching { fetchLrclib(song) }.getOrNull()
             val edit = preferences.edit().putLong("time_$key", now)
             if (result != null) {
                 edit.putString("data_$key", adapter.toJson(result)).putBoolean("miss_$key", false)
@@ -57,15 +42,6 @@ object LyricsRepository {
             }
             edit.apply()
             result
-        }
-
-    private suspend fun safeProvider(block: suspend () -> LrclibTrackDto?): LrclibTrackDto? =
-        try {
-            block()?.takeIf { !it.plainLyrics.isNullOrBlank() || !it.syncedLyrics.isNullOrBlank() }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
         }
 
     private suspend fun fetchLrclib(song: Song): LrclibTrackDto? {
@@ -80,15 +56,16 @@ object LyricsRepository {
         var result = exactResponse.body()
             ?.takeIf { exactResponse.isSuccessful }
             ?.takeIf { !it.plainLyrics.isNullOrBlank() || !it.syncedLyrics.isNullOrBlank() }
+
         if (result == null && (exactResponse.isSuccessful || exactResponse.code() == 404)) {
-            val query = listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" ")
+            val query = listOf(song.title, song.artist)
+                .filter { it.isNotBlank() }
+                .joinToString(" ")
             val response = api.searchLyrics(query)
             if (response.isSuccessful) {
-                val candidates = response.body().orEmpty().filter {
-                    !it.plainLyrics.isNullOrBlank() || !it.syncedLyrics.isNullOrBlank()
-                }
-                result = candidates.firstOrNull {
-                    it.trackName.equals(song.title, ignoreCase = true) &&
+                result = response.body().orEmpty().firstOrNull {
+                    (!it.plainLyrics.isNullOrBlank() || !it.syncedLyrics.isNullOrBlank()) &&
+                        it.trackName.equals(song.title, ignoreCase = true) &&
                         it.artistName.equals(song.artist, ignoreCase = true)
                 }
             }
@@ -98,7 +75,8 @@ object LyricsRepository {
 
     private fun cacheKey(song: Song): String {
         val raw = listOf(song.id, song.title, song.artist, song.album.orEmpty()).joinToString("|")
-        val bytes = java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+        val bytes = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(raw.toByteArray(Charsets.UTF_8))
         return bytes.joinToString("") { "%02x".format(it) }
     }
 }
