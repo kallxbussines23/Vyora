@@ -115,16 +115,22 @@ fun SectionHeader(
         Column(modifier = Modifier.weight(1f)) {
             if (!subtitle.isNullOrBlank()) {
                 Text(
-                    text = subtitle.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = NexaColors.Primary,
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        letterSpacing = 0.8.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                    ),
+                    color = NexaColors.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    letterSpacing = (-0.25).sp
+                ),
                 color = NexaColors.TextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -365,11 +371,9 @@ fun MoodCategoryCard(
         ) {
             Box(
                 modifier = Modifier
-                    .width(6.dp)
+                    .width(4.dp)
                     .height(68.dp)
-                    .background(
-                        Brush.verticalGradient(listOf(accent, NexaColors.Primary))
-                    )
+                    .background(accent)
             )
             Text(
                 text = mood.title,
@@ -405,14 +409,14 @@ fun SongRowItem(
         modifier = modifier
             .fillMaxWidth()
             .testTag("song_row_${song.id}"),
-        shape = RoundedCornerShape(18.dp),
-        backgroundAlpha = if (isPlaying) 0.72f else 0.38f,
+        shape = RoundedCornerShape(16.dp),
+        backgroundAlpha = if (isPlaying) 1f else 0.86f,
         onClick = onClick
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (indexBadge != null) {
