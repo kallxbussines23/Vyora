@@ -98,7 +98,7 @@ class PlayerController(
             syncStateFromPlayer()
             val song = mediaItem?.toSong() ?: return
             scope.launch {
-                dataStore.recordPlay()
+                dataStore.recordPlay(song)
                 libraryRepository.recordRecentlyPlayed(song)
                 fetchExtrasForSong(song, appendUpNextIfSingle = false)
             }
@@ -477,7 +477,7 @@ class PlayerController(
                 if (pendingListeningMs >= 10000L) {
                     val saveMs = pendingListeningMs
                     pendingListeningMs = 0L
-                    dataStore.addListeningTime(saveMs)
+                    dataStore.addListeningTime(saveMs, _uiState.value.currentSong)
                 }
                 mediaController?.let { controller ->
                     _uiState.update {
