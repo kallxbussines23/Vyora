@@ -59,7 +59,9 @@ fun NexaAmbientBackground(
                 )
             )
     ) {
-        // Neutral ambient lighting keeps the glass itself visually dominant; lavender remains a faint accent.
+        // Keep the original Default lighting; Liquid Glass uses neutral reflections with a restrained violet glint.
+        val ambientTop = if (NexaColors.IsLiquidGlass) Color.White.copy(alpha = 0.055f) else NexaColors.Primary.copy(alpha = 0.20f)
+        val ambientBottom = if (NexaColors.IsLiquidGlass) NexaColors.Accent.copy(alpha = 0.055f) else NexaColors.Accent.copy(alpha = 0.16f)
         Box(
             Modifier
                 .align(Alignment.TopEnd)
@@ -67,7 +69,7 @@ fun NexaAmbientBackground(
                 .offset(x = 110.dp, y = (-90).dp)
                 .background(
                     Brush.radialGradient(
-                        listOf(Color.White.copy(alpha = 0.055f), Color.Transparent)
+                        listOf(ambientTop, Color.Transparent)
                     )
                 )
         )
@@ -78,7 +80,7 @@ fun NexaAmbientBackground(
                 .offset(x = (-110).dp, y = 80.dp)
                 .background(
                     Brush.radialGradient(
-                        listOf(NexaColors.Accent.copy(alpha = 0.055f), Color.Transparent)
+                        listOf(ambientBottom, Color.Transparent)
                     )
                 )
         )
@@ -100,7 +102,7 @@ fun GlassCard(
         .shadow(
             elevation = 13.dp,
             shape = shape,
-            ambientColor = NexaColors.Accent.copy(alpha = 0.075f),
+            ambientColor = NexaColors.Accent.copy(alpha = if (NexaColors.IsLiquidGlass) 0.075f else 0.16f),
             spotColor = Color.Black.copy(alpha = 0.22f)
         )
         .clip(shape)
@@ -138,7 +140,7 @@ fun GlassCard(
                         listOf(
                             Color.Transparent,
                             Color.White.copy(alpha = 0.72f),
-                            NexaColors.Accent.copy(alpha = 0.12f),
+                            NexaColors.Accent.copy(alpha = if (NexaColors.IsLiquidGlass) 0.12f else 0.56f),
                             Color.Transparent
                         )
                     )
