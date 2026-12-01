@@ -27,7 +27,7 @@ data class ResolvedVideoStream(
 class AbleStyleVideoResolver {
     suspend fun resolve(videoId: String, title: String = "", artist: String = ""): ResolvedVideoStream =
         withContext(Dispatchers.IO) {
-            NewPipeRuntime.initialize()
+            initializeNewPipeRuntime()
             val direct = runCatching { resolveVideoId(videoId) }.getOrNull()
             if (direct != null) return@withContext direct
 
@@ -35,7 +35,7 @@ class AbleStyleVideoResolver {
             val query = listOf(title, artist, "official music video")
                 .filter { it.isNotBlank() }
                 .joinToString(" ")
-            val service = NewPipe.getServiceById(ServiceList.YouTube.serviceId)
+            val service = ServiceList.YouTube
             val handler = service.searchQHFactory.fromQuery(
                 query,
                 listOf(YoutubeSearchQueryHandlerFactory.VIDEOS),
