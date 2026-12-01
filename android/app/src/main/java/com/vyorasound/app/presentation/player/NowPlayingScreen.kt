@@ -320,8 +320,7 @@ fun NowPlayingScreen(
 
             NowPlayingLyricsPreview(
                 song = song,
-                positionMs = playerState.positionMs,
-                onClick = { showLyricsSheet = true }
+                positionMs = playerState.positionMs
             )
 
             Spacer(modifier = Modifier.weight(0.25f))
