@@ -37,9 +37,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
@@ -59,7 +62,7 @@ fun NowPlayingLyricsPreview(song: Song, positionMs: Long) {
     LaunchedEffect(song.id) {
         lines = emptyList()
         val result = runCatching { LyricsRepository.getLyrics(songContext, song) }.getOrNull()
-        val pattern = Regex("""\\[(\\d{2}):(\\d{2})(?:[.:](\\d{1,3}))?\\](.*)""")
+        val pattern = Regex("""\[(\d{2}):(\d{2})(?:[.:](\d{1,3}))?\](.*)""")
         lines = result?.syncedLyrics.orEmpty().lineSequence().mapNotNull { raw ->
             val match = pattern.matchEntire(raw.trim()) ?: return@mapNotNull null
             val minutes = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
@@ -113,7 +116,7 @@ fun NowPlayingLyricsPreview(song: Song, positionMs: Long) {
                         letterSpacing = 1.5.sp
                     )
                     Text(
-                        text = "Sumber: LRCLIB",
+                        text = "LRCLIB · highlight baris & kata",
                         color = NexaColors.TextSecondary.copy(alpha = 0.72f),
                         fontSize = 10.sp
                     )
@@ -140,8 +143,47 @@ fun NowPlayingLyricsPreview(song: Song, positionMs: Long) {
                 ) {
                     itemsIndexed(lines) { index, line ->
                         val active = index == activeIndex
+                        val nextLineTime = lines.getOrNull(index + 1)?.timeMs
+                            ?: (line.timeMs + 4_000L)
+                        val lineDuration = (nextLineTime - line.timeMs).coerceAtLeast(1L)
+                        val elapsed = (positionMs - line.timeMs).coerceIn(0L, lineDuration)
+                        val wordIndex = estimatedWordIndex(line.text, elapsed, lineDuration)
+                        val annotatedLine = remember(line.text, active, wordIndex) {
+                            buildAnnotatedString {
+                                val wordRegex = Regex("\\S+")
+                                var cursor = 0
+                                val words = wordRegex.findAll(line.text).toList()
+                                words.forEachIndexed { wordNumber, match ->
+                                    if (match.range.first > cursor) {
+                                        withStyle(SpanStyle(color = if (active) NexaColors.TextPrimary else NexaColors.TextSecondary)) {
+                                            append(line.text.substring(cursor, match.range.first))
+                                        }
+                                    }
+                                    val wordColor = when {
+                                        !active -> NexaColors.TextSecondary
+                                        wordNumber < wordIndex -> NexaColors.Primary.copy(alpha = 0.72f)
+                                        wordNumber == wordIndex -> NexaColors.Primary
+                                        else -> NexaColors.TextPrimary.copy(alpha = 0.72f)
+                                    }
+                                    withStyle(
+                                        SpanStyle(
+                                            color = wordColor,
+                                            fontWeight = if (active && wordNumber == wordIndex) FontWeight.Black else if (active) FontWeight.Bold else FontWeight.SemiBold
+                                        )
+                                    ) {
+                                        append(match.value)
+                                    }
+                                    cursor = match.range.last + 1
+                                }
+                                if (cursor < line.text.length) {
+                                    withStyle(SpanStyle(color = if (active) NexaColors.TextPrimary else NexaColors.TextSecondary)) {
+                                        append(line.text.substring(cursor))
+                                    }
+                                }
+                            }
+                        }
                         Text(
-                            text = line.text,
+                            text = annotatedLine,
                             modifier = Modifier.fillMaxWidth().alpha(
                                 when {
                                     active -> 1f
@@ -149,7 +191,6 @@ fun NowPlayingLyricsPreview(song: Song, positionMs: Long) {
                                     else -> 0.30f
                                 }
                             ),
-                            color = if (active) NexaColors.TextPrimary else NexaColors.TextSecondary,
                             fontSize = if (active) 21.sp else 17.sp,
                             lineHeight = if (active) 28.sp else 23.sp,
                             fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
@@ -205,4 +246,28 @@ fun NowPlayingLyricsPreview(song: Song, positionMs: Long) {
             }
         }
     }
+}
+
+/**
+ * LRCLIB only provides line timestamps. Word highlighting is therefore estimated
+ * by distributing each line's time across its words, weighted by word length and
+ * punctuation pauses. It is visual guidance, not true phoneme-level karaoke timing.
+ */
+private fun estimatedWordIndex(text: String, elapsedMs: Long, durationMs: Long): Int {
+    val words = Regex("\\S+").findAll(text).map { it.value }.toList()
+    if (words.isEmpty()) return 0
+    val weights = words.map { word ->
+        word.count { it.isLetterOrDigit() }.coerceAtLeast(1).toFloat() +
+            if (word.endsWith(",") || word.endsWith(";")) 0.8f else 0f +
+            if (word.endsWith(".") || word.endsWith("!") || word.endsWith("?")) 1.8f else 0f
+    }
+    val totalWeight = weights.sum().coerceAtLeast(1f)
+    val progress = (elapsedMs.toFloat() / durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
+    val target = progress * totalWeight
+    var accumulated = 0f
+    weights.forEachIndexed { index, weight ->
+        accumulated += weight
+        if (target < accumulated) return index
+    }
+    return words.lastIndex
 }
