@@ -15,6 +15,20 @@ import java.util.Locale
 internal object ExternalLyricsProviders {
     private val client get() = NetworkModule.apiOkHttpClient
 
+    fun fetchBetterLyricsTtml(song: Song): LrclibTrackDto? {
+        val url = "https://api.betterlyrics.org/getLyrics".toHttpUrl().newBuilder()
+            .addQueryParameter("s", song.title)
+            .addQueryParameter("a", song.artist)
+            .addQueryParameter("al", song.album.orEmpty())
+            .addQueryParameter("d", (song.durationMs / 1000L).coerceAtLeast(0L).toString())
+            .addQueryParameter("videoId", song.id)
+            .build()
+        val json = getJson(url.toString()) ?: return null
+        val ttml = json.optString("ttml").takeIf { it.isNotBlank() } ?: return null
+        val lrc = ttmlToLrc(ttml)
+        return lrcResult(song, "Better Lyrics · TTML", lrc)
+    }
+
     fun fetchBetterLyricsKugou(song: Song): LrclibTrackDto? {
         val url = "https://api.betterlyrics.org/kugou/getLyrics".toHttpUrl().newBuilder()
             .addQueryParameter("s", song.title)
@@ -156,8 +170,7 @@ internal object ExternalLyricsProviders {
                 .replace("&quot;", "\"").replace("&apos;", "'")
                 .trim()
             if (text.isBlank()) null else {
-                val stamp = "[" + (millis / 60000) + ":" +
-                    String.format(Locale.US, "%02d.%02d", (millis / 1000) % 60, (millis % 1000) / 10) + "]"
+                val stamp = "[" + String.format(Locale.US, "%02d:%02d.%02d", millis / 60000, (millis / 1000) % 60, (millis % 1000) / 10) + "]"
                 stamp + text
             }
         }.toList().joinToString("\n")
