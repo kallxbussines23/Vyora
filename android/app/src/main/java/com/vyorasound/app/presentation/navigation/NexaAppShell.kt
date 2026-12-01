@@ -113,6 +113,7 @@ import com.vyorasound.app.presentation.search.SearchScreen
 import com.vyorasound.app.presentation.search.SearchViewModel
 import com.vyorasound.app.presentation.settings.SettingsScreen
 import com.vyorasound.app.presentation.settings.DownloadInfoScreen
+import com.vyorasound.app.presentation.settings.ThemeAppearanceScreen
 import com.vyorasound.app.presentation.theme.NexaAmbientBackground
 import com.vyorasound.app.presentation.theme.NexaColors
 import kotlinx.coroutines.launch
@@ -123,6 +124,7 @@ object NexaRoutes {
     const val PROFILE = "profile"
     const val SETTINGS = "settings"
     const val DOWNLOAD_INFO = "download_info"
+    const val THEME_APPEARANCE = "theme_appearance"
 
     fun detailRoute(
         type: String,
@@ -150,6 +152,7 @@ fun NexaAppShell(container: AppContainer) {
     val likedSongs by container.libraryRepository.likedSongs.collectAsStateWithLifecycle(initialValue = emptyList())
     val recentlyPlayed by container.libraryRepository.recentlyPlayed.collectAsStateWithLifecycle(initialValue = emptyList())
     val tasteSetupDone by container.dataStore.tasteSetupDoneFlow.collectAsStateWithLifecycle(initialValue = true)
+    val selectedTheme by container.dataStore.selectedThemeFlow.collectAsStateWithLifecycle(initialValue = "default")
     val profileName by container.dataStore.profileNameFlow.collectAsStateWithLifecycle(initialValue = "")
     val preferredGenres by container.dataStore.preferredGenresFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val preferredArtists by container.dataStore.preferredArtistsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -376,6 +379,17 @@ fun NexaAppShell(container: AppContainer) {
                         downloadCount = downloadProgress.size,
                         onOpenProfile = { navController.navigate(NexaRoutes.PROFILE) { launchSingleTop = true } },
                         onOpenDownloads = { navController.navigate(NexaRoutes.DOWNLOAD_INFO) { launchSingleTop = true } },
+                        onOpenAppearance = { navController.navigate(NexaRoutes.THEME_APPEARANCE) { launchSingleTop = true } },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+
+                composable(NexaRoutes.THEME_APPEARANCE) {
+                    ThemeAppearanceScreen(
+                        selectedTheme = selectedTheme,
+                        onSelectTheme = { themeId ->
+                            scope.launch { container.dataStore.setSelectedTheme(themeId) }
+                        },
                         onBack = { navController.popBackStack() }
                     )
                 }
@@ -460,7 +474,7 @@ fun NexaAppShell(container: AppContainer) {
 
             // Normal full-width navigation by default. While music is playing and
             // the user scrolls, it smoothly contracts into the active-tab orb beside MiniPlayer.
-            if (!showTasteOnboarding && currentRoute != NexaRoutes.PROFILE && currentRoute != NexaRoutes.SETTINGS && currentRoute != NexaRoutes.DOWNLOAD_INFO) {
+            if (!showTasteOnboarding && currentRoute != NexaRoutes.PROFILE && currentRoute != NexaRoutes.SETTINGS && currentRoute != NexaRoutes.DOWNLOAD_INFO && currentRoute != NexaRoutes.THEME_APPEARANCE) {
             AnimatedContent(
                 targetState = compactDock,
                 modifier = Modifier
