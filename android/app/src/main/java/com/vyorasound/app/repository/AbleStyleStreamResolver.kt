@@ -156,4 +156,9 @@ private class NewPipeOkHttpDownloader : Downloader() {
 
 
 
-internal suspend fun initializeNewPipeRuntime() = NewPipeRuntime.initialize()
+internal object VideoNewPipeBridge {
+    const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36"
+    suspend fun initialize() {
+        NewPipeRuntime.initialize()
+    }
+}
