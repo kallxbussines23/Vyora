@@ -5,6 +5,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
+import android.os.SystemClock
+import com.vyorasound.app.database.VyoraDataStore
 import android.webkit.URLUtil
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -55,7 +57,8 @@ data class PlayerUiState(
 class PlayerController(
     private val context: Context,
     private val musicRepository: MusicRepository,
-    private val libraryRepository: LibraryRepository
+    private val libraryRepository: LibraryRepository,
+    private val dataStore: VyoraDataStore
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -66,6 +69,8 @@ class PlayerController(
     private var mediaController: MediaController? = null
     private var progressJob: Job? = null
     private var watchNextJob: Job? = null
+    private var lastStatsTick = 0L
+    private var pendingListeningMs = 0L
     private var pendingAction: ((MediaController) -> Unit)? = null
     private val songCatalog = LinkedHashMap<String, Song>()
     private val offlineMusicStore = OfflineMusicStore(context)
@@ -93,6 +98,7 @@ class PlayerController(
             syncStateFromPlayer()
             val song = mediaItem?.toSong() ?: return
             scope.launch {
+                dataStore.recordPlay()
                 libraryRepository.recordRecentlyPlayed(song)
                 fetchExtrasForSong(song, appendUpNextIfSingle = false)
             }
@@ -462,8 +468,17 @@ class PlayerController(
 
     private fun startProgressLoop() {
         progressJob?.cancel()
+        lastStatsTick = SystemClock.elapsedRealtime()
         progressJob = scope.launch {
             while (isActive) {
+                val now = SystemClock.elapsedRealtime()
+                if (lastStatsTick > 0L) pendingListeningMs += (now - lastStatsTick).coerceAtMost(1500L)
+                lastStatsTick = now
+                if (pendingListeningMs >= 10000L) {
+                    val saveMs = pendingListeningMs
+                    pendingListeningMs = 0L
+                    dataStore.addListeningTime(saveMs)
+                }
                 mediaController?.let { controller ->
                     _uiState.update {
                         it.copy(
@@ -480,6 +495,12 @@ class PlayerController(
     private fun stopProgressLoop() {
         progressJob?.cancel()
         progressJob = null
+        lastStatsTick = 0L
+        if (pendingListeningMs > 0L) {
+            val saveMs = pendingListeningMs
+            pendingListeningMs = 0L
+            scope.launch { dataStore.addListeningTime(saveMs) }
+        }
     }
 
     fun downloadSong(song: Song) {
