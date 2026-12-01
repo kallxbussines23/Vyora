@@ -72,6 +72,7 @@ import com.vyorasound.app.utils.TimeUtils
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
+    profileName: String,
     currentSongId: String?,
     onPlaySong: (Song, List<Song>?) -> Unit,
     onPlayNext: (Song) -> Unit,
@@ -112,7 +113,7 @@ fun HomeScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = greeting,
+                            text = if (profileName.isNotBlank()) "$greeting, ${profileName.trim()}!" else greeting,
                             style = MaterialTheme.typography.displaySmall,
                             color = NexaColors.TextPrimary
                         )
