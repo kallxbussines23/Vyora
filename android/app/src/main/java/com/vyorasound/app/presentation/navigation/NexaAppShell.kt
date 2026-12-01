@@ -158,6 +158,7 @@ fun NexaAppShell(container: AppContainer) {
     val preferredArtists by container.dataStore.preferredArtistsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val totalListeningMs by container.dataStore.totalListeningMsFlow.collectAsStateWithLifecycle(initialValue = 0L)
     val totalPlays by container.dataStore.totalPlaysFlow.collectAsStateWithLifecycle(initialValue = 0)
+    val listeningStats by container.dataStore.listeningStatsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val scope = rememberCoroutineScope()
     var nowPlayingOpen by remember { mutableStateOf(false) }
@@ -409,6 +410,7 @@ fun NexaAppShell(container: AppContainer) {
                         name = profileName,
                         totalListeningMs = totalListeningMs,
                         totalPlays = totalPlays,
+                        listeningStats = listeningStats,
                         preferredGenres = preferredGenres,
                         preferredArtists = preferredArtists,
                         artistProfiles = profileArtistResults,
