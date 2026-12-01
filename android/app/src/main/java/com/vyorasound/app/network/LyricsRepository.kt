@@ -5,9 +5,6 @@ import com.vyorasound.app.domain.model.Song
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -16,7 +13,7 @@ import kotlinx.coroutines.sync.withLock
  * Synchronized sources are preferred; YouTube Music plain lyrics remain a fallback.
  */
 object LyricsRepository {
-    private const val PREFS = "vyora_lyrics_cache"
+    private const val PREFS = "vyora_lyrics_cache_v2"
     private const val POSITIVE_TTL = 30L * 24L * 60L * 60L * 1000L
     private const val NEGATIVE_TTL = 6L * 60L * 60L * 1000L
     private val mutex = Mutex()
@@ -38,22 +35,19 @@ object LyricsRepository {
                 }
             }
 
-            val candidates = coroutineScope {
+            // Strict source priority: YouTube Music first, LRCLIB second.
+            // Secondary providers are queried only when both primary sources miss.
+            val youtubeMusic = safeProvider { fetchYouTubeMusic(song) }
+            val lrclib = if (youtubeMusic == null) safeProvider { fetchLrclib(song) } else null
+            val fallback = if (youtubeMusic == null && lrclib == null) {
                 listOf(
-                    async { safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchBetterLyricsTtml(song) } } },
-                    async { safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchBetterLyricsKugou(song) } } },
-                    async { safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchLyricsPlus(song) } } },
-                    async { safeProvider { fetchLrclib(song) } },
-                    async { safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchPaxsenixYoutube(song) } } },
-                    async { safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchYouTubeMusic(song) } } }
-                ).awaitAll().filterNotNull()
-            }
-
-            // A synced result is more useful for the live player. If no source has
-            // timing data, keep the first validated plain-text result as fallback.
-            val result = candidates.firstOrNull { !it.syncedLyrics.isNullOrBlank() }
-                ?: candidates.firstOrNull { it.provider == "YouTube Music" && !it.plainLyrics.isNullOrBlank() }
-                ?: candidates.firstOrNull { !it.plainLyrics.isNullOrBlank() }
+                    safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchBetterLyricsTtml(song) } },
+                    safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchBetterLyricsKugou(song) } },
+                    safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchLyricsPlus(song) } },
+                    safeProvider { withContext(Dispatchers.IO) { ExternalLyricsProviders.fetchPaxsenixYoutube(song) } }
+                ).firstNotNullOfOrNull { it }
+            } else null
+            val result = youtubeMusic ?: lrclib ?: fallback
 
             val edit = preferences.edit().putLong("time_$key", now)
             if (result != null) {
