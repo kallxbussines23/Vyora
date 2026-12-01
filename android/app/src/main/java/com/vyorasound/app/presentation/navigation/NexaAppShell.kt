@@ -112,6 +112,7 @@ import com.vyorasound.app.presentation.profile.ProfileScreen
 import com.vyorasound.app.presentation.search.SearchScreen
 import com.vyorasound.app.presentation.search.SearchViewModel
 import com.vyorasound.app.presentation.settings.SettingsScreen
+import com.vyorasound.app.presentation.settings.DownloadInfoScreen
 import com.vyorasound.app.presentation.theme.NexaAmbientBackground
 import com.vyorasound.app.presentation.theme.NexaColors
 import kotlinx.coroutines.launch
@@ -121,6 +122,7 @@ object NexaRoutes {
     const val DETAIL = "detail/{type}/{id}?title={title}&params={params}"
     const val PROFILE = "profile"
     const val SETTINGS = "settings"
+    const val DOWNLOAD_INFO = "download_info"
 
     fun detailRoute(
         type: String,
@@ -371,8 +373,16 @@ fun NexaAppShell(container: AppContainer) {
 
                 composable(NexaRoutes.SETTINGS) {
                     SettingsScreen(
-                        downloadProgress = downloadProgress,
+                        downloadCount = downloadProgress.size,
                         onOpenProfile = { navController.navigate(NexaRoutes.PROFILE) { launchSingleTop = true } },
+                        onOpenDownloads = { navController.navigate(NexaRoutes.DOWNLOAD_INFO) { launchSingleTop = true } },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+
+                composable(NexaRoutes.DOWNLOAD_INFO) {
+                    DownloadInfoScreen(
+                        downloadProgress = downloadProgress,
                         onDismissFailedDownload = container.playerController::dismissFailedDownload,
                         onClearFailedDownloadHistory = container.playerController::clearFailedDownloadHistory,
                         onBack = { navController.popBackStack() }
@@ -449,7 +459,7 @@ fun NexaAppShell(container: AppContainer) {
 
             // Normal full-width navigation by default. While music is playing and
             // the user scrolls, it smoothly contracts into the active-tab orb beside MiniPlayer.
-            if (!showTasteOnboarding && currentRoute != NexaRoutes.PROFILE && currentRoute != NexaRoutes.SETTINGS) {
+            if (!showTasteOnboarding && currentRoute != NexaRoutes.PROFILE && currentRoute != NexaRoutes.SETTINGS && currentRoute != NexaRoutes.DOWNLOAD_INFO) {
             AnimatedContent(
                 targetState = compactDock,
                 modifier = Modifier
