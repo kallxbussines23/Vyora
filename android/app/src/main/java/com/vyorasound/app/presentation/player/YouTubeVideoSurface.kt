@@ -120,7 +120,7 @@ fun YouTubeVideoSurface(
             factory = { viewContext ->
                 PlayerView(viewContext).apply {
                     useController = false
-                    player = this@YouTubeVideoSurfacePlayer(player)
+                    this.player = player
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
