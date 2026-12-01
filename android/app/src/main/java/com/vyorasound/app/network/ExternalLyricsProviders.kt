@@ -46,6 +46,7 @@ internal object ExternalLyricsProviders {
 
     fun fetchLyricsPlus(song: Song): LrclibTrackDto? {
         val bases = listOf(
+            "https://lyrics-api.binimum.org",
             "https://lyricsplus.binimum.org",
             "https://lyricsplus-seven.vercel.app",
             "https://lyricsplus.prjktla.workers.dev"
