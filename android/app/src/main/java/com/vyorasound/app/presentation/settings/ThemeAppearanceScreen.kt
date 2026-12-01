@@ -69,7 +69,7 @@ fun ThemeAppearanceScreen(
         )
         ThemeOptionCard(
             title = "Liquid Glass",
-            description = "Kaca ungu berlapis dengan highlight lembut",
+            description = "Smoked glass transparan dengan pantulan lembut",
             selected = selectedTheme == THEME_LIQUID_GLASS,
             onClick = { onSelectTheme(THEME_LIQUID_GLASS) },
             preview = { LiquidGlassThemePreview() }
@@ -90,7 +90,7 @@ private fun ThemeOptionCard(
             .background(NexaColors.SurfaceHigh)
             .border(
                 width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) NexaColors.Primary.copy(alpha = 0.85f) else NexaColors.GlassBorderSubtle,
+                color = if (selected) NexaColors.Primary.copy(alpha = 0.48f) else NexaColors.GlassBorderSubtle,
                 shape = RoundedCornerShape(22.dp)
             )
             .clickable(onClick = onClick)
@@ -152,14 +152,14 @@ private fun DefaultThemePreview() {
 private fun LiquidGlassThemePreview() {
     Box(
         Modifier.fillMaxSize().background(
-            Brush.linearGradient(listOf(Color(0xFF100B1D), Color(0xFF352052), Color(0xFF171027)))
+            Brush.linearGradient(listOf(Color(0xFF17191F), Color(0xFF242630), Color(0xFF14161C)))
         ).padding(13.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
-                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color(0xFFBDA4FF).copy(alpha = 0.13f), Color.White.copy(alpha = 0.055f))))
-                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.62f), Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.28f))), RoundedCornerShape(17.dp))
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color(0xFFBDA4FF).copy(alpha = 0.045f), Color.White.copy(alpha = 0.035f))))
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.48f), Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.22f))), RoundedCornerShape(17.dp))
                 .padding(12.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -176,14 +176,14 @@ private fun LiquidGlassThemePreview() {
                 }
                 Box(
                     Modifier.fillMaxWidth().height(5.dp).clip(CircleShape)
-                        .background(Brush.horizontalGradient(listOf(Color(0xFFD9C7FF), Color(0xFF9B7BFF))))
+                        .background(Brush.horizontalGradient(listOf(Color(0xFFB9A4E8).copy(alpha = 0.72f), Color(0xFF9276C9).copy(alpha = 0.62f))))
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     repeat(3) {
                         Box(
                             Modifier.weight(1f).height(30.dp).clip(RoundedCornerShape(8.dp))
-                                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.19f), Color.White.copy(alpha = 0.055f))))
-                                .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(8.dp))
+                                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.035f))))
+                                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
                         )
                     }
                 }
