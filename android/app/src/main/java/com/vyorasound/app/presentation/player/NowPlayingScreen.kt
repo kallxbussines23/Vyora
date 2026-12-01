@@ -298,6 +298,8 @@ fun NowPlayingScreen(
                 } else {
                     YouTubeVideoSurface(
                         videoId = song.id,
+                        title = song.title,
+                        artist = song.artist,
                         positionMs = playerState.positionMs,
                         isPlaying = playerState.isPlaying,
                         modifier = Modifier.fillMaxSize()
