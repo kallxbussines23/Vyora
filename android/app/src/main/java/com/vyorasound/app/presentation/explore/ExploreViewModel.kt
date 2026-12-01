@@ -28,6 +28,9 @@ class ExploreViewModel(
     libraryRepository: LibraryRepository
 ) : ViewModel() {
 
+    private var preferredGenres: List<String> = emptyList()
+    private var preferredArtists: List<String> = emptyList()
+
     private val _uiState = MutableStateFlow(ExploreUiState())
     val uiState: StateFlow<ExploreUiState> = _uiState.asStateFlow()
 
@@ -41,6 +44,13 @@ class ExploreViewModel(
 
     init {
         loadExplore(isRefresh = false)
+    }
+
+    fun setMusicTaste(genres: List<String>, artists: List<String>) {
+        if (preferredGenres == genres && preferredArtists == artists) return
+        preferredGenres = genres
+        preferredArtists = artists
+        loadExplore(isRefresh = true)
     }
 
     fun loadExplore(isRefresh: Boolean = true) {
@@ -58,8 +68,10 @@ class ExploreViewModel(
                     val indoPlaylistsDeferred = async {
                         musicRepository.search("Playlist Lagu Indonesia Terpopuler", SearchFilter.PLAYLISTS)
                     }
+                    val tasteQuery = (preferredArtists + preferredGenres).distinct().joinToString(" ")
+                    val discoveryQuery = if (tasteQuery.isBlank()) "Top 50 Indonesia Viral Hits" else tasteQuery + " lagu populer"
                     val indoTrendingDeferred = async {
-                        musicRepository.search("Top 50 Indonesia Viral Hits", SearchFilter.SONGS)
+                        musicRepository.search(discoveryQuery, SearchFilter.SONGS)
                     }
 
                     val exploreRes = exploreDeferred.await()
