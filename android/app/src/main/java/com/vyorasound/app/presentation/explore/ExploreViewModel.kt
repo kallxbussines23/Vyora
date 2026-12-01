@@ -9,6 +9,7 @@ import com.vyorasound.app.domain.model.SearchFilter
 import com.vyorasound.app.domain.repository.LibraryRepository
 import com.vyorasound.app.domain.repository.MusicRepository
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
