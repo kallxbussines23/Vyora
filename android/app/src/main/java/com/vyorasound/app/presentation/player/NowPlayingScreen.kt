@@ -56,6 +56,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -69,6 +70,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -136,6 +139,7 @@ fun NowPlayingScreen(
     var showQueueSheet by remember { mutableStateOf(false) }
     var showLyricsSheet by remember { mutableStateOf(false) }
     var showDownloadInfo by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
     var islandEnabled by remember { mutableStateOf(false) }
     val islandPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -265,9 +269,17 @@ fun NowPlayingScreen(
                     }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = {
+                Box {
+                    IconButton(onClick = { showMoreMenu = true }, modifier = Modifier.size(48.dp).clip(CircleShape).background(NexaColors.Glass).testTag("now_playing_more")) {
+                        Icon(Icons.Rounded.MoreVert, contentDescription = "Opsi lainnya", tint = NexaColors.TextPrimary)
+                    }
+                    DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
+                        DropdownMenuItem(text = { Text("Lirik") }, leadingIcon = { Icon(Icons.Rounded.Lyrics, contentDescription = null) }, onClick = { showMoreMenu = false; showLyricsSheet = true })
+                        DropdownMenuItem(text = { Text("Antrean lagu · " + playerState.queue.size) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null) }, onClick = { showMoreMenu = false; showQueueSheet = true })
+                        DropdownMenuItem(text = { Text("Tambahkan ke playlist") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null) }, onClick = { showMoreMenu = false; onAddToPlaylist(song) })
+                        DropdownMenuItem(text = { Text("Download") }, leadingIcon = { Icon(Icons.Rounded.Download, contentDescription = null) }, onClick = { showMoreMenu = false; onDownloadSong(song) })
+                        DropdownMenuItem(text = { Text(if (islandEnabled) "Matikan Dynamic Island" else "Aktifkan Dynamic Island") }, leadingIcon = { Icon(Icons.Rounded.GraphicEq, contentDescription = null) }, onClick = {
+                            showMoreMenu = false
                             if (islandEnabled) {
                                 context.stopService(Intent(context, DynamicIslandService::class.java))
                                 islandEnabled = false
@@ -275,38 +287,9 @@ fun NowPlayingScreen(
                                 context.startService(Intent(context, DynamicIslandService::class.java))
                                 islandEnabled = true
                             } else {
-                                islandPermissionLauncher.launch(
-                                    Intent(
-                                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                        Uri.parse("package:${context.packageName}")
-                                    )
-                                )
+                                islandPermissionLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
                             }
-                        },
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .background(if (islandEnabled) NexaColors.Primary.copy(alpha = 0.24f) else NexaColors.Glass)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.GraphicEq,
-                            contentDescription = if (islandEnabled) "Matikan Dynamic Island" else "Aktifkan Dynamic Island",
-                            tint = if (islandEnabled) NexaColors.Primary else NexaColors.TextPrimary
-                        )
-                    }
-                    IconButton(
-                        onClick = { showQueueSheet = true },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(NexaColors.Glass)
-                            .testTag("now_playing_queue_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
-                            contentDescription = "Open queue",
-                            tint = NexaColors.TextPrimary
-                        )
+                        })
                     }
                 }
             }
@@ -334,12 +317,6 @@ fun NowPlayingScreen(
                     modifier = Modifier.fillMaxSize()
                 )
             }
-
-            NowPlayingLyricsPreview(
-                song = song,
-                positionMs = playerState.positionMs,
-                onClick = { showLyricsSheet = true }
-            )
 
             Spacer(modifier = Modifier.weight(0.25f))
 
@@ -386,17 +363,7 @@ fun NowPlayingScreen(
                     )
                 }
 
-                IconButton(
-                    onClick = { onAddToPlaylist(song) },
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                        contentDescription = "Add to playlist",
-                        tint = NexaColors.TextSecondary,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
+
             }
 
             if (playerState.errorMessage != null) {
@@ -623,55 +590,7 @@ fun NowPlayingScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Quick Bottom Pills: Queue & Lyrics
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
-            ) {
-                GlassPill(
-                    selected = false,
-                    onClick = { showQueueSheet = true }
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
-                            contentDescription = null,
-                            tint = NexaColors.Primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Antrean (${playerState.queue.size})",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = NexaColors.TextPrimary
-                        )
-                    }
-                }
-
-                GlassPill(
-                    selected = false,
-                    onClick = { showLyricsSheet = true }
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lyrics,
-                            contentDescription = null,
-                            tint = NexaColors.Primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Lirik & Info",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = NexaColors.TextPrimary
-                        )
-                    }
-                }
-
-                IconButton(onClick = { onDownloadSong(song) }, modifier = Modifier.size(44.dp).clip(RectangleShape).background(NexaColors.Glass).testTag("now_playing_download")) {
-    Icon(imageVector = Icons.Rounded.Download, contentDescription = "Download lagu", tint = NexaColors.Primary, modifier = Modifier.size(22.dp))
-}
-Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 
