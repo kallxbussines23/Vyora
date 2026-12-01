@@ -140,7 +140,6 @@ fun NowPlayingScreen(
     var showQueueSheet by remember { mutableStateOf(false) }
     var showLyricsSheet by remember { mutableStateOf(false) }
     var showDownloadInfo by remember { mutableStateOf(false) }
-    var showMoreMenu by remember { mutableStateOf(false) }
     var islandEnabled by remember { mutableStateOf(false) }
     val islandPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -246,32 +245,6 @@ fun NowPlayingScreen(
                     modifier = Modifier.size(44.dp).clip(CircleShape).background(NexaColors.Glass)
                 ) {
                     Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Minimize player", tint = NexaColors.TextPrimary)
-                }
-                Box {
-                    IconButton(
-                        onClick = { showMoreMenu = true },
-                        modifier = Modifier.size(44.dp).clip(CircleShape).background(NexaColors.Glass)
-                    ) {
-                        Icon(Icons.Rounded.MoreVert, contentDescription = "Opsi lainnya", tint = NexaColors.TextPrimary)
-                    }
-                    DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
-                        DropdownMenuItem(text = { Text("Lirik") }, leadingIcon = { Icon(Icons.Rounded.Lyrics, contentDescription = null) }, onClick = { showMoreMenu = false; showLyricsSheet = true })
-                        DropdownMenuItem(text = { Text("Antrean lagu · " + playerState.queue.size) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null) }, onClick = { showMoreMenu = false; showQueueSheet = true })
-                        DropdownMenuItem(text = { Text("Tambahkan ke playlist") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null) }, onClick = { showMoreMenu = false; onAddToPlaylist(song) })
-                        DropdownMenuItem(text = { Text("Download") }, leadingIcon = { Icon(Icons.Rounded.Download, contentDescription = null) }, onClick = { showMoreMenu = false; onDownloadSong(song) })
-                        DropdownMenuItem(text = { Text(if (islandEnabled) "Matikan Dynamic Island" else "Aktifkan Dynamic Island") }, leadingIcon = { Icon(Icons.Rounded.GraphicEq, contentDescription = null) }, onClick = {
-                            showMoreMenu = false
-                            if (islandEnabled) {
-                                context.stopService(Intent(context, DynamicIslandService::class.java))
-                                islandEnabled = false
-                            } else if (Settings.canDrawOverlays(context)) {
-                                context.startService(Intent(context, DynamicIslandService::class.java))
-                                islandEnabled = true
-                            } else {
-                                islandPermissionLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
-                            }
-                        })
-                    }
                 }
             }
 
