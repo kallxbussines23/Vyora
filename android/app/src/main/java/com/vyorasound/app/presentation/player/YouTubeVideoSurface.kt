@@ -34,6 +34,8 @@ import kotlin.math.abs
 @Composable
 fun YouTubeVideoSurface(
     videoId: String,
+    title: String,
+    artist: String,
     positionMs: Long,
     isPlaying: Boolean,
     modifier: Modifier = Modifier
@@ -41,7 +43,7 @@ fun YouTubeVideoSurface(
     val context = LocalContext.current
     val player = remember(context) {
         val dataSource = DefaultHttpDataSource.Factory()
-            .setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36")
+            .setUserAgent(com.vyorasound.app.repository.NewPipeRuntime.USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSource))
@@ -78,7 +80,7 @@ fun YouTubeVideoSurface(
         error = null
         resolvedId = null
         val result = withContext(Dispatchers.IO) {
-            runCatching { AbleStyleVideoResolver().resolve(videoId) }
+            runCatching { AbleStyleVideoResolver().resolve(videoId, title, artist) }
         }
         result.onSuccess { stream ->
             player.setMediaItem(
