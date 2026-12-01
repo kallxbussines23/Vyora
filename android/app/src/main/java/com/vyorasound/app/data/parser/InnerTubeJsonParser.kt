@@ -534,25 +534,6 @@ object InnerTubeJsonParser {
         )
     }
 
-    fun parseLyrics(jsonString: String): String? {
-        val root = JSONObject(jsonString)
-        val candidates = mutableListOf<String>()
-        fun collect(value: Any?) {
-            when (value) {
-                is JSONObject -> {
-                    value.optObj("musicDescriptionShelfRenderer")?.let { shelf ->
-                        val text = shelf.optObj("description")?.let { extractRunsText(it) }
-                        if (!text.isNullOrBlank()) candidates.add(text)
-                    }
-                    val keys = value.keys()
-                    while (keys.hasNext()) collect(value.opt(keys.next()))
-                }
-                is org.json.JSONArray -> for (i in 0 until value.length()) collect(value.opt(i))
-            }
-        }
-        collect(root)
-        return candidates.firstOrNull { it.isNotBlank() }
-    }
     fun extractVisitorData(jsonString: String): String? {
         return runCatching {
             val root = JSONObject(jsonString)
