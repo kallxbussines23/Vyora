@@ -123,7 +123,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)
-                            .background(NexaColors.Glass)
+                            .background(NexaColors.SurfaceHigh)
                     ) {
                         if (uiState.isRefreshing) {
                             CircularProgressIndicator(
@@ -160,12 +160,35 @@ fun HomeScreen(
                             modifier = Modifier.size(88.dp)
                         )
                         Spacer(modifier = Modifier.width(14.dp))
-                        Text(
-                            text = "LANJUTKAN",
+                        Column(
                             modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = NexaColors.Primary
-                        )
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = "Lanjutkan",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                    letterSpacing = 0.5.sp
+                                ),
+                                color = NexaColors.Primary
+                            )
+                            Text(
+                                text = quickSong.title,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                                ),
+                                color = NexaColors.TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = quickSong.artist,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = NexaColors.TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
