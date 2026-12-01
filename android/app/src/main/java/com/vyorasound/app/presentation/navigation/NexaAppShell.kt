@@ -142,7 +142,7 @@ fun NexaAppShell(container: AppContainer) {
     val downloadProgress by container.playerController.downloadProgress.collectAsStateWithLifecycle()
     val savedPlaylists by container.libraryRepository.savedPlaylists.collectAsStateWithLifecycle(initialValue = emptyList())
     val likedSongs by container.libraryRepository.likedSongs.collectAsStateWithLifecycle(initialValue = emptyList())
-    val tasteSetupDone by container.dataStore.tasteSetupDoneFlow.collectAsStateWithLifecycle(initialValue = false)
+    val tasteSetupDone by container.dataStore.tasteSetupDoneFlow.collectAsStateWithLifecycle(initialValue = true)
     val preferredGenres by container.dataStore.preferredGenresFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val preferredArtists by container.dataStore.preferredArtistsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val totalListeningMs by container.dataStore.totalListeningMsFlow.collectAsStateWithLifecycle(initialValue = 0L)
