@@ -296,17 +296,12 @@ fun NowPlayingScreen(
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
-                    Box(
-                        modifier = Modifier.fillMaxSize().background(NexaColors.Surface),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = NexaColors.TextSecondary, modifier = Modifier.size(42.dp))
-                            Spacer(Modifier.height(10.dp))
-                            Text("Video musik belum tersedia", color = NexaColors.TextPrimary, style = MaterialTheme.typography.titleMedium)
-                            Text("Pemutaran audio tetap berjalan", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
+                    YouTubeVideoSurface(
+                        videoId = song.id,
+                        positionMs = playerState.positionMs,
+                        isPlaying = playerState.isPlaying,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
                 Box(
                     modifier = Modifier.fillMaxWidth().height(190.dp).background(
