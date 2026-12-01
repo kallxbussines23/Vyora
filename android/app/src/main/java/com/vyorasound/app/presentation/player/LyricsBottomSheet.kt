@@ -19,6 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,6 +51,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vyorasound.app.domain.model.Song
+import com.vyorasound.app.player.PlayerUiState
+import com.vyorasound.app.presentation.components.NexaArtwork
+import com.vyorasound.app.utils.TimeUtils
 import com.vyorasound.app.network.LrclibTrackDto
 import com.vyorasound.app.network.LyricsRepository
 import com.vyorasound.app.presentation.theme.NexaColors
@@ -55,7 +62,7 @@ private data class TimedLyricLine(val timeMs: Long, val text: String)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LyricsBottomSheet(song: Song, positionMs: Long, onDismiss: () -> Unit) {
+fun LyricsBottomSheet(song: Song, positionMs: Long, playerState: PlayerUiState, onTogglePlayPause: () -> Unit, onSkipNext: () -> Unit, onSkipPrevious: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -283,7 +290,40 @@ fun LyricsBottomSheet(song: Song, positionMs: Long, onDismiss: () -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NexaArtwork(
+                    url = song.thumbnailUrl,
+                    contentDescription = song.title,
+                    shape = RoundedCornerShape(9.dp),
+                    modifier = Modifier.size(46.dp)
+                )
+                Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                    Text(song.title, color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(song.artist, color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Tutup lirik", tint = NexaColors.TextSecondary)
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onSkipPrevious) {
+                    Icon(Icons.Rounded.SkipPrevious, contentDescription = "Sebelumnya", tint = NexaColors.TextPrimary, modifier = Modifier.size(30.dp))
+                }
+                IconButton(onClick = onTogglePlayPause, modifier = Modifier.padding(horizontal = 22.dp)) {
+                    Icon(if (playerState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (playerState.isPlaying) "Jeda" else "Putar", tint = NexaColors.TextPrimary, modifier = Modifier.size(36.dp))
+                }
+                IconButton(onClick = onSkipNext) {
+                    Icon(Icons.Rounded.SkipNext, contentDescription = "Berikutnya", tint = NexaColors.TextPrimary, modifier = Modifier.size(30.dp))
+                }
+            }
         }
     }
 }
