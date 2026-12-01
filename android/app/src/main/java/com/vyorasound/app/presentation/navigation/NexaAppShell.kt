@@ -17,7 +17,13 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -27,6 +33,11 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import kotlin.math.abs
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -42,6 +53,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -99,6 +111,7 @@ import com.vyorasound.app.presentation.search.SearchViewModel
 import com.vyorasound.app.presentation.theme.NexaAmbientBackground
 import com.vyorasound.app.presentation.theme.NexaColors
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 object NexaRoutes {
     const val DETAIL = "detail/{type}/{id}?title={title}&params={params}"
@@ -135,6 +148,24 @@ fun NexaAppShell(container: AppContainer) {
     var showYouTubeSignIn by remember { mutableStateOf(false) }
     var showYouTubeDisconnectConfirm by remember { mutableStateOf(false) }
     var showVyoraIntro by remember { mutableStateOf(true) }
+    var scrollPulse by remember { mutableIntStateOf(0) }
+    var isScrollingContent by remember { mutableStateOf(false) }
+    val dockScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (abs(consumed.y) > 1f) scrollPulse++
+                return Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(scrollPulse) {
+        if (scrollPulse > 0) {
+            isScrollingContent = true
+            delay(850)
+            isScrollingContent = false
+        }
+    }
+    val compactDock = playerState.currentSong != null && playerState.isPlaying && isScrollingContent
 
     LaunchedEffect(Unit) {
         // Keep the intro visible for the full animation, then dismiss it.
@@ -186,7 +217,7 @@ fun NexaAppShell(container: AppContainer) {
     }
 
     NexaAmbientBackground {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().nestedScroll(dockScrollConnection)) {
             NavHost(
                 navController = navController,
                 startDestination = NexaTab.HOME.route,
@@ -358,37 +389,71 @@ fun NexaAppShell(container: AppContainer) {
                 }
             }
 
-            // Compact floating dock: active-tab orb beside the mini player.
-            Row(
+            // Normal full-width navigation by default. While music is playing and
+            // the user scrolls, it smoothly contracts into the active-tab orb beside MiniPlayer.
+            AnimatedContent(
+                targetState = compactDock,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(9.dp)
-            ) {
-                FloatingGlassBottomBar(
-                    currentRoute = currentRoute,
-                    onTabSelected = { tab ->
-                        navController.navigate(tab.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                transitionSpec = {
+                    (fadeIn(tween(190)) + scaleIn(initialScale = 0.97f, animationSpec = tween(190))) togetherWith
+                        (fadeOut(tween(120)) + scaleOut(targetScale = 0.97f, animationSpec = tween(120)))
+                },
+                label = "vyora_dock_morph"
+            ) { compact ->
+                if (compact) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(9.dp)
+                    ) {
+                        FloatingGlassBottomBar(
+                            currentRoute = currentRoute,
+                            compact = true,
+                            onTabSelected = { tab ->
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
                             }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
+                        )
+                        MiniPlayer(
+                            playerState = playerState,
+                            onOpenNowPlaying = { nowPlayingOpen = true },
+                            onTogglePlayPause = container.playerController::togglePlayPause,
+                            onSkipNext = container.playerController::skipToNext,
+                            onRetry = container.playerController::retryCurrent,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                )
-
-                MiniPlayer(
-                    playerState = playerState,
-                    onOpenNowPlaying = { nowPlayingOpen = true },
-                    onTogglePlayPause = container.playerController::togglePlayPause,
-                    onSkipNext = container.playerController::skipToNext,
-                    onRetry = container.playerController::retryCurrent,
-                    modifier = Modifier.weight(1f)
-                )
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                    ) {
+                        MiniPlayer(
+                            playerState = playerState,
+                            onOpenNowPlaying = { nowPlayingOpen = true },
+                            onTogglePlayPause = container.playerController::togglePlayPause,
+                            onSkipNext = container.playerController::skipToNext,
+                            onRetry = container.playerController::retryCurrent
+                        )
+                        FloatingGlassBottomBar(
+                            currentRoute = currentRoute,
+                            onTabSelected = { tab ->
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                        )
+                    }
+                }
             }
 
             AnimatedVisibility(

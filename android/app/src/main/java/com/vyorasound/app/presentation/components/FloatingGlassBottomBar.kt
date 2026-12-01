@@ -2,16 +2,23 @@ package com.vyorasound.app.presentation.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
@@ -57,65 +64,133 @@ enum class NexaTab(
 fun FloatingGlassBottomBar(
     currentRoute: String?,
     onTabSelected: (NexaTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
     val activeTab = NexaTab.entries.firstOrNull { it.route == currentRoute } ?: NexaTab.HOME
-    val tint by animateColorAsState(
-        targetValue = NexaColors.Primary,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "active_nav_tint"
-    )
-    val shape = CircleShape
 
-    Box(
-        modifier = modifier
-            .size(54.dp)
-            .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = 0.30f), spotColor = Color.Black.copy(alpha = 0.24f))
-            .clip(shape)
-            .background(NexaColors.SurfaceHigh)
-            .border(1.dp, NexaColors.GlassBorderSubtle, shape)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) { menuExpanded = true }
-            .testTag("nav_active_menu"),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = activeTab.selectedIcon,
-            contentDescription = "Navigasi: ${activeTab.label}",
-            tint = tint,
-            modifier = Modifier.size(25.dp)
+    if (compact) {
+        var menuExpanded by remember { mutableStateOf(false) }
+        val tint by animateColorAsState(
+            targetValue = NexaColors.Primary,
+            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+            label = "active_nav_tint"
         )
-
-        DropdownMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false },
-            modifier = Modifier.background(NexaColors.SurfaceHigh)
+        val shape = CircleShape
+        Box(
+            modifier = modifier
+                .size(54.dp)
+                .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = 0.30f), spotColor = Color.Black.copy(alpha = 0.24f))
+                .clip(shape)
+                .background(NexaColors.SurfaceHigh)
+                .border(1.dp, NexaColors.GlassBorderSubtle, shape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { menuExpanded = true }
+                .testTag("nav_active_menu"),
+            contentAlignment = Alignment.Center
         ) {
-            NexaTab.entries.forEach { tab ->
-                val selected = tab == activeTab
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            tab.label,
-                            color = if (selected) NexaColors.Primary else MaterialTheme.colorScheme.onSurface
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                            contentDescription = null,
-                            tint = if (selected) NexaColors.Primary else NexaColors.TextSecondary
-                        )
-                    },
-                    onClick = {
-                        menuExpanded = false
-                        onTabSelected(tab)
-                    }
+            Icon(
+                imageVector = activeTab.selectedIcon,
+                contentDescription = "Navigasi: ${activeTab.label}",
+                tint = tint,
+                modifier = Modifier.size(25.dp)
+            )
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+                modifier = Modifier.background(NexaColors.SurfaceHigh)
+            ) {
+                NexaTab.entries.forEach { tab ->
+                    val selected = tab == activeTab
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                tab.label,
+                                color = if (selected) NexaColors.Primary else MaterialTheme.colorScheme.onSurface
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                contentDescription = null,
+                                tint = if (selected) NexaColors.Primary else NexaColors.TextSecondary
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onTabSelected(tab)
+                        }
+                    )
+                }
+            }
+        }
+    } else {
+        val shape = RoundedCornerShape(22.dp)
+        val selectedIndex = NexaTab.entries.indexOfFirst { it.route == currentRoute }
+        Box(
+            modifier = modifier.fillMaxWidth().height(66.dp)
+                .shadow(9.dp, shape, ambientColor = Color.Black.copy(alpha = 0.34f), spotColor = Color.Black.copy(alpha = 0.24f))
+                .clip(shape)
+                .background(NexaColors.SurfaceHigh)
+                .border(1.dp, NexaColors.GlassBorderSubtle, shape)
+                .padding(horizontal = 5.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val itemWidth = maxWidth / NexaTab.entries.size
+                val indicatorOffset by animateDpAsState(
+                    targetValue = if (selectedIndex >= 0) itemWidth * selectedIndex + (itemWidth - 24.dp) / 2 else -itemWidth,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                    label = "nav_indicator_position"
                 )
+                if (selectedIndex >= 0) {
+                    Box(
+                        modifier = Modifier.padding(bottom = 2.dp)
+                            .size(width = 24.dp, height = 3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(NexaColors.Primary)
+                            .align(Alignment.BottomStart)
+                            .offsetX(indicatorOffset)
+                    )
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    NexaTab.entries.forEach { tab ->
+                        val selected = currentRoute == tab.route
+                        val tint by animateColorAsState(
+                            targetValue = if (selected) NexaColors.Primary else NexaColors.TextSecondary,
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            label = "nav_tint_${tab.route}"
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(15.dp))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { onTabSelected(tab) }
+                                .testTag("nav_${tab.route}"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                contentDescription = tab.label,
+                                tint = tint,
+                                modifier = Modifier.size(if (selected) 23.dp else 21.dp)
+                            )
+                            Text(tab.label, color = tint, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
             }
         }
     }
 }
+
+private fun Modifier.offsetX(value: androidx.compose.ui.unit.Dp): Modifier =
+    this.then(Modifier.offset(x = value))
