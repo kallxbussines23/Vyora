@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -53,6 +54,7 @@ fun SettingsScreen(
     downloadCount: Int,
     onOpenProfile: () -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenAppearance: () -> Unit,
     onBack: () -> Unit
 ) {
     Column(
@@ -80,6 +82,13 @@ fun SettingsScreen(
             title = "Info unduhan",
             subtitle = if (downloadCount == 0) "Kelola unduhan dan riwayat musik offline" else "$downloadCount aktivitas sedang diproses",
             onClick = onOpenDownloads
+        )
+        Text("TAMPILAN", style = MaterialTheme.typography.labelSmall, color = NexaColors.TextSecondary)
+        SettingsRow(
+            icon = { Icon(Icons.Rounded.Palette, null, tint = NexaColors.Primary) },
+            title = "Atur Tema/Tampilan",
+            subtitle = "Pilih tampilan Vyora",
+            onClick = onOpenAppearance
         )
     }
 }
