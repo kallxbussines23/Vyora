@@ -106,9 +106,9 @@ fun GlassCard(
         .background(
             Brush.verticalGradient(
                 listOf(
-                    NexaColors.GlassStrong.copy(alpha = alpha),
-                    NexaColors.Surface.copy(alpha = alpha * 0.88f),
-                    NexaColors.SurfaceHigh.copy(alpha = alpha * 0.76f)
+                    NexaColors.GlassStrong.copy(alpha = NexaColors.GlassStrong.alpha * alpha),
+                    NexaColors.Surface.copy(alpha = NexaColors.Surface.alpha * alpha),
+                    NexaColors.SurfaceHigh.copy(alpha = NexaColors.SurfaceHigh.alpha * alpha)
                 )
             )
         )
