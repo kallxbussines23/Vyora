@@ -318,6 +318,12 @@ fun NowPlayingScreen(
                 )
             }
 
+            NowPlayingLyricsPreview(
+                song = song,
+                positionMs = playerState.positionMs,
+                onClick = { showLyricsSheet = true }
+            )
+
             Spacer(modifier = Modifier.weight(0.25f))
 
             // Song Title, Artist, Like & Playlist buttons
