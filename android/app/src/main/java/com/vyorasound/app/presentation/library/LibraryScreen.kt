@@ -643,13 +643,29 @@ fun LibraryScreen(
                                         modifier = Modifier.fillMaxWidth().padding(12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        SongCoverArtwork(
-                                            title = track.song.title,
-                                            thumbnailUrl = track.song.thumbnailUrl,
+                                        NexaArtwork(
+                                            url = track.song.thumbnailUrl,
+                                            contentDescription = track.song.title,
                                             shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.size(76.dp)
+                                            modifier = Modifier.size(56.dp)
                                         )
-                                        Spacer(modifier = Modifier.weight(1f))
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = track.song.title,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = NexaColors.TextPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = track.song.artist,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = NexaColors.TextSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                         IconButton(onClick = { onDeleteOfflineSong(track.song.id) }) {
                                             Icon(
                                                 imageVector = Icons.Rounded.DeleteOutline,
