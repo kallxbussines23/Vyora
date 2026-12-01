@@ -87,7 +87,7 @@ class AbleStyleStreamResolver {
     }
 }
 
-private object NewPipeRuntime {
+internal object NewPipeRuntime {
     const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; rv:128.0) Gecko/20100101 Firefox/128.0"
 
@@ -146,5 +146,57 @@ private class NewPipeOkHttpDownloader : Downloader() {
                 response.request.url.toString()
             )
         }
+    }
+}
+
+
+data class ResolvedVideoStream(
+    val videoId: String,
+    val url: String,
+    val mimeType: String,
+    val userAgent: String,
+    val resolution: String
+)
+
+/** Resolves a progressive video stream that includes its own audio track.
+ * The in-app surface mutes this stream while the existing music player supplies audio,
+ * keeping the existing queue/session controls authoritative.
+ */
+class AbleStyleVideoResolver {
+    suspend fun resolve(videoId: String): ResolvedVideoStream = withContext(Dispatchers.IO) {
+        require(videoId.matches(Regex("^[A-Za-z0-9_-]{11}$"))) {
+            "ID video YouTube tidak valid"
+        }
+        NewPipeRuntime.initialize()
+        val info = StreamInfo.getInfo("https://www.youtube.com/watch?v=$videoId")
+        val stream = info.videoStreams.asSequence()
+            .filter { video ->
+                video.isUrl &&
+                    video.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP &&
+                    !video.isVideoOnly &&
+                    video.content.startsWith("https://")
+            }
+            .maxByOrNull { video ->
+                val height = Regex("(\\d+)p").find(video.resolution)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                height * 1_000_000L + video.bitrate.coerceAtLeast(0)
+            }
+            ?: throw IOException("Video musik tidak tersedia untuk lagu ini")
+
+        val parsed = runCatching { URI(stream.content) }.getOrNull()
+        if (parsed?.scheme != "https" || parsed.host.isNullOrBlank()) {
+            throw IOException("URL video yang diterima tidak valid")
+        }
+        val mime = stream.format?.mimeType?.takeIf { it.startsWith("video/") }
+            ?: when (stream.format?.suffix?.lowercase()) {
+                "webm" -> "video/webm"
+                else -> "video/mp4"
+            }
+        ResolvedVideoStream(
+            videoId = videoId,
+            url = stream.content,
+            mimeType = mime,
+            userAgent = NewPipeRuntime.USER_AGENT,
+            resolution = stream.resolution
+        )
     }
 }
