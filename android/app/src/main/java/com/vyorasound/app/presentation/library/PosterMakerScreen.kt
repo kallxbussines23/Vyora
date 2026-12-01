@@ -12,6 +12,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -234,6 +235,7 @@ fun PosterMakerScreen(
     var pendingExport by remember { mutableStateOf<Bitmap?>(null) }
     var photoError by remember { mutableStateOf<String?>(null) }
     var isLoadingPhoto by remember { mutableStateOf(false) }
+    var showAiModels by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) scope.launch {
@@ -494,9 +496,26 @@ fun PosterMakerScreen(
             }
 
             item {
-                Text("Model AI pemotongan", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .background(NexaColors.SurfaceHigh)
+                        .clickable { showAiModels = !showAiModels }
+                        .padding(horizontal = 14.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Pemotongan AI", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (ppModelDownloaded || u2NetModelDownloaded) "Model siap digunakan" else "Atur model dan unduhan",
+                            color = NexaColors.TextSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Text(if (showAiModels) "Tutup" else "Atur", color = NexaColors.Primary, fontWeight = FontWeight.SemiBold)
+                }
+                if (showAiModels) {
                 Text(
-                    "PP-MattingV1 khusus manusia. U²-Net memilih objek paling menonjol secara otomatis tanpa prompt atau sentuhan.",
+                    "PP-MattingV1 untuk manusia · U²-Net untuk objek umum.",
                     color = NexaColors.TextSecondary,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -583,6 +602,7 @@ fun PosterMakerScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = NexaColors.Primary)
                         ) { Text(if (isSegmenting) "Memproses…" else "Potong objek otomatis") }
                     }
+                }
                 }
             }
 
