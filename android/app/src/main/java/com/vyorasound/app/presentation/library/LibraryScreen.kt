@@ -96,8 +96,7 @@ fun LibraryScreen(
     onDeleteOfflineSong: (String) -> Unit,
     onDismissFailedDownload: (String) -> Unit = {},
     onClearFailedDownloadHistory: () -> Unit = {},
-    isYouTubeSignedIn: Boolean = false,
-    onYouTubeAccountClick: (() -> Unit)? = null
+    onProfileClick: (() -> Unit)? = null
 ) {
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
     val likedSongs by viewModel.likedSongs.collectAsStateWithLifecycle()
@@ -311,23 +310,19 @@ fun LibraryScreen(
                             tint = if (downloadProgress.isNotEmpty()) NexaColors.Primary else NexaColors.TextSecondary
                         )
                     }
-                    if (onYouTubeAccountClick != null) {
+                    if (onProfileClick != null) {
                         IconButton(
-                            onClick = onYouTubeAccountClick,
+                            onClick = onProfileClick,
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    if (isYouTubeSignedIn) NexaColors.Primary.copy(alpha = 0.2f)
-                                    else NexaColors.GlassStrong
-                                )
-                                .testTag("library_youtube_account_button")
+                                .background(NexaColors.GlassStrong)
+                                .testTag("library_profile_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Person,
-                                contentDescription = if (isYouTubeSignedIn) "Akun YouTube terhubung"
-                                else "Hubungkan akun YouTube opsional",
-                                tint = if (isYouTubeSignedIn) NexaColors.Primary else NexaColors.TextSecondary
+                                contentDescription = "Profil",
+                                tint = NexaColors.TextSecondary
                             )
                         }
                     }
