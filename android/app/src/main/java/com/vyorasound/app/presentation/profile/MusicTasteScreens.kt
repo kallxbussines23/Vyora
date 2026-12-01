@@ -31,6 +31,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -41,6 +43,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -171,10 +174,15 @@ fun MusicTasteOnboardingScreen(
                             Text("Siapa artis favoritmu?", style = MaterialTheme.typography.displaySmall, color = NexaColors.TextPrimary)
                             Text("Pilih wajah dan nama yang kamu kenal. Kamu bisa memilih lebih dari satu.", style = MaterialTheme.typography.bodyLarge, color = NexaColors.TextSecondary)
                         }
-                        ArtistChoices(selectedArtistNames, artistProfiles) { artist ->
-                            selectedArtistNames = if (artist in selectedArtistNames) selectedArtistNames - artist else selectedArtistNames + artist
-                        }
-                        Text("Pilihanmu: ${selectedArtistNames.size} artis", style = MaterialTheme.typography.labelMedium, color = NexaColors.TextSecondary)
+                        ArtistSearchPicker(
+                            selected = selectedArtistNames,
+                            selectedProfiles = artistProfiles,
+                            musicRepository = musicRepository,
+                            onToggle = { artist ->
+                                selectedArtistNames = if (artist in selectedArtistNames) selectedArtistNames - artist else if (selectedArtistNames.size < 10) selectedArtistNames + artist else selectedArtistNames
+                            }
+                        )
+                        Text("Pilih minimal 3 dan maksimal 10 artis · ${selectedArtistNames.size}/10", style = MaterialTheme.typography.labelMedium, color = if (selectedArtistNames.size >= 3) NexaColors.Primary else NexaColors.TextSecondary)
                     }
                 }
             }
@@ -189,13 +197,14 @@ fun MusicTasteOnboardingScreen(
                     when (page) {
                         0 -> if (displayName.isNotBlank()) page = 1
                         1 -> page = 2
-                        else -> onSave(displayName.trim(), selectedGenres.toList(), selectedArtistNames.toList())
+                        else -> if (selectedArtistNames.size in 3..10) onSave(displayName.trim(), selectedGenres.toList(), selectedArtistNames.toList())
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = NexaColors.Primary, contentColor = NexaColors.OnPrimary),
-                contentPadding = PaddingValues(horizontal = 20.dp)
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                enabled = page != 2 || selectedArtistNames.size in 3..10
             ) {
                 Text(if (page == 2) "Selesai" else "Lanjutkan", style = MaterialTheme.typography.titleMedium)
             }
@@ -343,13 +352,20 @@ fun ProfileScreen(
                     Text("Genre favorit", style = MaterialTheme.typography.labelMedium, color = NexaColors.TextSecondary)
                     GenreChoices(selectedGenres) { genre -> selectedGenres = if (genre in selectedGenres) selectedGenres - genre else selectedGenres + genre }
                     Text("Artis favorit", style = MaterialTheme.typography.labelMedium, color = NexaColors.TextSecondary)
-                    ArtistChoices(selectedArtists, resolvedArtists) { artist -> selectedArtists = if (artist in selectedArtists) selectedArtists - artist else selectedArtists + artist }
+                    ArtistSearchPicker(
+                        selected = selectedArtists,
+                        selectedProfiles = resolvedArtists,
+                        musicRepository = musicRepository,
+                        onToggle = { artist -> selectedArtists = if (artist in selectedArtists) selectedArtists - artist else if (selectedArtists.size < 10) selectedArtists + artist else selectedArtists }
+                    )
+                    Text("Pilih 3–10 artis · ${selectedArtists.size}/10", style = MaterialTheme.typography.labelSmall, color = NexaColors.TextSecondary)
                     Button(
                         onClick = {
                             onSaveMusicTaste(displayName.trim(), selectedGenres.toList(), selectedArtists.toList())
                             editingTaste = false
                         },
                         modifier = Modifier.fillMaxWidth().height(50.dp),
+                        enabled = selectedArtists.size in 3..10,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = NexaColors.Primary, contentColor = NexaColors.OnPrimary)
                     ) { Text("Simpan perubahan") }
@@ -394,6 +410,92 @@ private fun GenreSummary(genres: List<String>) {
                 row.forEach { genre ->
                     Box(Modifier.clip(RoundedCornerShape(10.dp)).background(NexaColors.Primary.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 7.dp)) {
                         Text(genre, style = MaterialTheme.typography.labelMedium, color = NexaColors.Primary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArtistSearchPicker(
+    selected: Set<String>,
+    selectedProfiles: List<Artist>,
+    musicRepository: MusicRepository,
+    onToggle: (String) -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<Artist>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+
+    LaunchedEffect(query) {
+        val term = query.trim()
+        if (term.length < 2) {
+            results = emptyList()
+            searching = false
+            return@LaunchedEffect
+        }
+        delay(350)
+        searching = true
+        results = musicRepository.search(term, SearchFilter.ARTISTS).getOrNull()?.artists.orEmpty()
+            .distinctBy { it.browseId }.take(12)
+        searching = false
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = RoundedCornerShape(15.dp),
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = NexaColors.TextSecondary) },
+            placeholder = { Text("Cari nama artis...") },
+            supportingText = { Text("Cari artis lalu pilih dari hasil pencarian") }
+        )
+        if (selected.isNotEmpty()) {
+            Text("Pilihanmu", style = MaterialTheme.typography.labelLarge, color = NexaColors.TextPrimary)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                selected.take(5).forEach { name ->
+                    val profile = selectedProfiles.firstOrNull { it.name.equals(name, true) }
+                    Column(modifier = Modifier.weight(1f).clickable { onToggle(name) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box {
+                            if (!profile?.thumbnailUrl.isNullOrBlank()) {
+                                NexaArtwork(profile!!.thumbnailUrl, name, Modifier.size(52.dp).clip(CircleShape), CircleShape)
+                            } else {
+                                Box(Modifier.size(52.dp).clip(CircleShape).background(NexaColors.Surface), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Rounded.Person, contentDescription = null, tint = NexaColors.TextSecondary)
+                                }
+                            }
+                            Box(Modifier.align(Alignment.TopEnd).size(18.dp).clip(CircleShape).background(NexaColors.Primary), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Hapus $name", tint = NexaColors.OnPrimary, modifier = Modifier.size(12.dp))
+                            }
+                        }
+                        Text(name, style = MaterialTheme.typography.labelSmall, color = NexaColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+        when {
+            searching -> Text("Mencari artis...", style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary)
+            query.trim().length >= 2 && results.isEmpty() -> Text("Artis tidak ditemukan. Coba kata kunci lain.", style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary)
+            results.isNotEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                results.forEach { artist ->
+                    val chosen = artist.name in selected
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(if (chosen) NexaColors.Primary.copy(alpha = 0.10f) else NexaColors.Surface)
+                            .clickable(enabled = chosen || selected.size < 10) { onToggle(artist.name) }
+                            .padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        NexaArtwork(artist.thumbnailUrl, artist.name, Modifier.size(48.dp).clip(CircleShape), CircleShape)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(artist.name, style = MaterialTheme.typography.titleSmall, color = NexaColors.TextPrimary, maxLines = 1)
+                            Text("Artis", style = MaterialTheme.typography.labelSmall, color = NexaColors.TextSecondary)
+                        }
+                        Text(if (chosen) "Dipilih" else if (selected.size >= 10) "Maksimum" else "Tambah", style = MaterialTheme.typography.labelSmall, color = if (chosen) NexaColors.Primary else NexaColors.TextSecondary)
                     }
                 }
             }
