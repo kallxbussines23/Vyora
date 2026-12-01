@@ -158,8 +158,8 @@ private fun LiquidGlassThemePreview() {
     ) {
         Box(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
-                .background(Color.White.copy(alpha = 0.10f))
-                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(17.dp))
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color(0xFFBDA4FF).copy(alpha = 0.13f), Color.White.copy(alpha = 0.055f))))
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.62f), Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.28f))), RoundedCornerShape(17.dp))
                 .padding(12.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -182,8 +182,8 @@ private fun LiquidGlassThemePreview() {
                     repeat(3) {
                         Box(
                             Modifier.weight(1f).height(30.dp).clip(RoundedCornerShape(8.dp))
-                                .background(Color.White.copy(alpha = 0.11f))
-                                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.19f), Color.White.copy(alpha = 0.055f))))
+                                .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(8.dp))
                         )
                     }
                 }
