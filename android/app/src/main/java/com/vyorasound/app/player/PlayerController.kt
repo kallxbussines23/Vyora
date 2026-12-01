@@ -420,9 +420,6 @@ class PlayerController(
                         }
                     }
                 }
-                val lyrics = watchNext.lyricsBrowseId?.let { id ->
-                    musicRepository.getLyrics(id).getOrNull()
-                }
                 val related = watchNext.relatedBrowseId?.let { id ->
                     musicRepository.getRelatedSongs(id).getOrNull().orEmpty()
                 }.orEmpty().ifEmpty {
@@ -430,7 +427,7 @@ class PlayerController(
                 }
                 _uiState.update {
                     it.copy(
-                        lyrics = lyrics,
+                        lyrics = null,
                         relatedSongs = related,
                         isLoadingExtras = false
                     )
