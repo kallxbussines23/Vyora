@@ -557,6 +557,10 @@ fun NowPlayingScreen(
         LyricsBottomSheet(
             song = song,
             positionMs = playerState.positionMs,
+            playerState = playerState,
+            onTogglePlayPause = onTogglePlayPause,
+            onSkipNext = onSkipNext,
+            onSkipPrevious = onSkipPrevious,
             onDismiss = { showLyricsSheet = false }
         )
     }
