@@ -107,6 +107,7 @@ import com.vyorasound.app.presentation.home.HomeViewModel
 import com.vyorasound.app.presentation.library.LibraryScreen
 import com.vyorasound.app.presentation.library.LibraryViewModel
 import com.vyorasound.app.presentation.player.NowPlayingScreen
+import com.vyorasound.app.presentation.profile.MusicTasteDialog
 import com.vyorasound.app.presentation.search.SearchScreen
 import com.vyorasound.app.presentation.search.SearchViewModel
 import com.vyorasound.app.presentation.theme.NexaAmbientBackground
@@ -141,13 +142,18 @@ fun NexaAppShell(container: AppContainer) {
     val downloadProgress by container.playerController.downloadProgress.collectAsStateWithLifecycle()
     val savedPlaylists by container.libraryRepository.savedPlaylists.collectAsStateWithLifecycle(initialValue = emptyList())
     val likedSongs by container.libraryRepository.likedSongs.collectAsStateWithLifecycle(initialValue = emptyList())
-    val isYouTubeSignedIn by container.youTubeSessionManager.isSignedIn.collectAsStateWithLifecycle()
+    val tasteSetupDone by container.dataStore.tasteSetupDoneFlow.collectAsStateWithLifecycle(initialValue = false)
+    val preferredGenres by container.dataStore.preferredGenresFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val preferredArtists by container.dataStore.preferredArtistsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val totalListeningMs by container.dataStore.totalListeningMsFlow.collectAsStateWithLifecycle(initialValue = 0L)
+    val totalPlays by container.dataStore.totalPlaysFlow.collectAsStateWithLifecycle(initialValue = 0)
 
     val scope = rememberCoroutineScope()
     var nowPlayingOpen by remember { mutableStateOf(false) }
     var songForPlaylistSheet by remember { mutableStateOf<Song?>(null) }
     var showYouTubeSignIn by remember { mutableStateOf(false) }
-    var showYouTubeDisconnectConfirm by remember { mutableStateOf(false) }
+    var showProfileDialog by remember { mutableStateOf(false) }
+    var showTasteOnboarding by remember { mutableStateOf(false) }
     var showVyoraIntro by remember { mutableStateOf(true) }
     var scrollPulse by remember { mutableIntStateOf(0) }
     var isScrollingContent by remember { mutableStateOf(false) }
@@ -185,6 +191,8 @@ fun NexaAppShell(container: AppContainer) {
         }
     }
 
+    LaunchedEffect(tasteSetupDone) { if (!tasteSetupDone) showTasteOnboarding = true }
+
     val homeViewModel: HomeViewModel = viewModel(
         factory = HomeViewModel.Factory(container.musicRepository, container.libraryRepository)
     )
@@ -197,6 +205,11 @@ fun NexaAppShell(container: AppContainer) {
     val libraryViewModel: LibraryViewModel = viewModel(
         factory = LibraryViewModel.Factory(container.libraryRepository)
     )
+
+    LaunchedEffect(preferredGenres, preferredArtists) {
+        homeViewModel.setMusicTaste(preferredGenres, preferredArtists)
+        exploreViewModel.setMusicTaste(preferredGenres, preferredArtists)
+    }
 
     val onPlaySong: (Song, List<Song>?) -> Unit = { song, queue ->
         container.playerController.playSong(song, queue)
@@ -327,14 +340,7 @@ fun NexaAppShell(container: AppContainer) {
                         onDeleteOfflineSong = container.playerController::deleteOfflineSong,
                         onDismissFailedDownload = container.playerController::dismissFailedDownload,
                         onClearFailedDownloadHistory = container.playerController::clearFailedDownloadHistory,
-                        isYouTubeSignedIn = isYouTubeSignedIn,
-                        onYouTubeAccountClick = {
-                            if (isYouTubeSignedIn) {
-                                showYouTubeDisconnectConfirm = true
-                            } else {
-                                showYouTubeSignIn = true
-                            }
-                        }
+                        onProfileClick = { showProfileDialog = true }
                     )
                 }
 
@@ -526,40 +532,28 @@ fun NexaAppShell(container: AppContainer) {
                 )
             }
 
-            if (showYouTubeDisconnectConfirm) {
-                AlertDialog(
-                    onDismissRequest = { showYouTubeDisconnectConfirm = false },
-                    containerColor = NexaColors.SurfaceHigh,
-                    title = {
-                        Text("Akun YouTube Terhubung", color = NexaColors.TextPrimary)
-                    },
-                    text = {
-                        Text(
-                            text = "Sesi YouTube aktif untuk memutar musik saat jaringan membatasi mode anonim. Putuskan sesi jika ingin kembali ke mode tanpa login.",
-                            color = NexaColors.TextSecondary
-                        )
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                container.youTubeSessionManager.signOut()
-                                showYouTubeDisconnectConfirm = false
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = NexaColors.Primary,
-                                contentColor = NexaColors.OnPrimary
-                            )
-                        ) {
-                            Text("Putuskan")
+
+            if (showTasteOnboarding || showProfileDialog) {
+                MusicTasteDialog(
+                    isOnboarding = showTasteOnboarding,
+                    initialGenres = preferredGenres,
+                    initialArtists = preferredArtists,
+                    totalListeningMs = totalListeningMs,
+                    totalPlays = totalPlays,
+                    recentlyPlayed = container.libraryRepository.recentlyPlayed.collectAsStateWithLifecycle(initialValue = emptyList()).value,
+                    onSave = { genres, artists ->
+                        scope.launch {
+                            container.dataStore.saveMusicTaste(genres, artists)
+                            showTasteOnboarding = false
+                            showProfileDialog = false
+                            homeViewModel.loadHome(isRefresh = true)
+                            exploreViewModel.loadExplore(isRefresh = true)
                         }
                     },
-                    dismissButton = {
-                        TextButton(onClick = { showYouTubeDisconnectConfirm = false }) {
-                            Text("Tutup", color = NexaColors.TextSecondary)
-                        }
-                    }
+                    onDismiss = { if (!showTasteOnboarding) showProfileDialog = false }
                 )
             }
+
         }
     }
 }
