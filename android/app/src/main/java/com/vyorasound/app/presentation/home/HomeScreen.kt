@@ -60,6 +60,7 @@ import com.vyorasound.app.presentation.components.NexaArtwork
 import com.vyorasound.app.presentation.components.SectionHeader
 import com.vyorasound.app.presentation.components.ShelfMediaCard
 import com.vyorasound.app.presentation.components.SongRowItem
+import com.vyorasound.app.presentation.components.SongCoverArtwork
 import com.vyorasound.app.presentation.theme.EmptyStateCard
 import com.vyorasound.app.presentation.theme.ErrorStateCard
 import com.vyorasound.app.presentation.theme.GlassBottomSpacer
@@ -151,34 +152,19 @@ fun HomeScreen(
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        NexaArtwork(
-                            url = quickSong.thumbnailUrl,
-                            contentDescription = quickSong.title,
+                        SongCoverArtwork(
+                            title = quickSong.title,
+                            thumbnailUrl = quickSong.thumbnailUrl,
                             shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.size(76.dp)
+                            modifier = Modifier.size(88.dp)
                         )
                         Spacer(modifier = Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                text = "LANJUTKAN",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = NexaColors.Primary
-                            )
-                            Text(
-                                text = quickSong.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = NexaColors.TextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = quickSong.artist,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = NexaColors.TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = "LANJUTKAN",
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = NexaColors.Primary
+                        )
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
