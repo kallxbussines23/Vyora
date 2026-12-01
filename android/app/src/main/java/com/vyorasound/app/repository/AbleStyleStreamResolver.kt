@@ -154,3 +154,6 @@ private class NewPipeOkHttpDownloader : Downloader() {
 }
 
 
+
+
+internal suspend fun initializeNewPipeRuntime() = NewPipeRuntime.initialize()
