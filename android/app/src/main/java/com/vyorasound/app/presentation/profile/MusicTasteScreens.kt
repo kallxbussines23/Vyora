@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vyorasound.app.database.ListeningStatEntry
 import com.vyorasound.app.domain.model.Artist
 import com.vyorasound.app.domain.model.Song
 import com.vyorasound.app.domain.model.SearchFilter
@@ -222,6 +223,7 @@ fun ProfileScreen(
     name: String,
     totalListeningMs: Long,
     totalPlays: Int,
+    listeningStats: List<ListeningStatEntry>,
     preferredGenres: List<String>,
     preferredArtists: List<String>,
     artistProfiles: List<Artist>,
@@ -248,8 +250,18 @@ fun ProfileScreen(
     val hours = totalMs / 3_600_000L
     val minutes = (totalMs % 3_600_000L) / 60_000L
     val listeningLabel = if (hours > 0) "${hours}j ${minutes}m" else "${minutes} menit"
-    val artistCounts = recentlyPlayed.map { it.artist.trim() }.filter { it.isNotBlank() }.groupingBy { it }.eachCount()
+    val currentMonthKey = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date())
+    val monthLabel = java.text.SimpleDateFormat("MMMM yyyy", java.util.Locale("id", "ID")).format(java.util.Date())
+    val monthStats = listeningStats.filter { it.monthKey == currentMonthKey }
+    val monthListeningMs = monthStats.sumOf { it.listeningMs }
+    val monthHours = monthListeningMs / 3_600_000L
+    val monthMinutes = (monthListeningMs % 3_600_000L) / 60_000L
+    val monthListeningLabel = if (monthHours > 0) "${monthHours}j ${monthMinutes}m" else "${monthMinutes} menit"
+    val monthPlays = monthStats.sumOf { it.playCount }
+    val artistCounts = monthStats.filter { it.artist.isNotBlank() }.groupBy { it.artist.trim() }
+        .mapValues { (_, entries) -> entries.sumOf { it.playCount } }
         .entries.sortedByDescending { it.value }.take(5)
+    val topMonthTrack = monthStats.filter { it.playCount > 0 }.maxByOrNull { it.playCount }
     val maxCount = artistCounts.maxOfOrNull { it.value }?.coerceAtLeast(1) ?: 1
 
     Column(Modifier.fillMaxSize().background(NexaColors.Background).statusBarsPadding()) {
@@ -288,7 +300,42 @@ fun ProfileScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     StatValue(totalPlays.toString(), "Total pemutaran", Modifier.weight(1f))
                     StatValue(recentlyPlayed.size.toString(), "Riwayat tersimpan", Modifier.weight(1f))
-                    StatValue(artistCounts.size.toString(), "Artis aktif", Modifier.weight(1f))
+                    StatValue(artistCounts.size.toString(), "Artis bulan ini", Modifier.weight(1f))
+                }
+            }
+
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                    .background(NexaColors.Surface)
+                    .border(1.dp, NexaColors.GlassBorderSubtle, RoundedCornerShape(24.dp))
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("VYORA WRAPPED", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp), color = NexaColors.Primary)
+                Text(monthLabel, style = MaterialTheme.typography.titleLarge, color = NexaColors.TextPrimary)
+                Text(monthListeningLabel, style = MaterialTheme.typography.displaySmall.copy(fontSize = 34.sp, lineHeight = 40.sp), color = NexaColors.Primary)
+                Text("total waktu mendengarkan bulan ini", style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(NexaColors.GlassBorderSubtle))
+                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    StatValue(monthPlays.toString(), "Pemutaran", Modifier.weight(1f))
+                    StatValue(artistCounts.size.toString(), "Artis", Modifier.weight(1f))
+                    StatValue(monthStats.count { it.listeningMs > 0L }.toString(), "Lagu", Modifier.weight(1f))
+                }
+                if (artistCounts.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("ARTIS TERATAS", style = MaterialTheme.typography.labelSmall, color = NexaColors.TextSecondary)
+                        Text(artistCounts.first().key, style = MaterialTheme.typography.titleMedium, color = NexaColors.TextPrimary)
+                    }
+                }
+                if (topMonthTrack != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("LAGU TERATAS", style = MaterialTheme.typography.labelSmall, color = NexaColors.TextSecondary)
+                        Text(topMonthTrack.title, style = MaterialTheme.typography.titleSmall, color = NexaColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(topMonthTrack.artist, style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (monthPlays == 0 && monthListeningMs == 0L) {
+                    Text("Mulai dengarkan musik untuk mengisi Wrapped bulan ini.", style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary)
                 }
             }
 
@@ -296,12 +343,12 @@ fun ProfileScreen(
                 Row(verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Artis yang sering diputar", style = MaterialTheme.typography.titleLarge, color = NexaColors.TextPrimary)
-                        Text("Berdasarkan riwayat lagu terbaru", style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary)
+                        Text("Berdasarkan pemutaran bulan ini", style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary)
                     }
-                    Text("${recentlyPlayed.size} lagu", style = MaterialTheme.typography.labelSmall, color = NexaColors.TextSecondary)
+                    Text("${monthPlays} pemutaran", style = MaterialTheme.typography.labelSmall, color = NexaColors.TextSecondary)
                 }
                 if (artistCounts.isEmpty()) {
-                    Text("Grafik akan terisi setelah kamu mendengarkan musik.", style = MaterialTheme.typography.bodyMedium, color = NexaColors.TextSecondary)
+                    Text("Grafik artis bulan ini akan muncul setelah kamu mulai mendengarkan musik.", style = MaterialTheme.typography.bodyMedium, color = NexaColors.TextSecondary)
                 } else {
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(NexaColors.Surface).padding(16.dp),
