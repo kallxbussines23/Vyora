@@ -1,5 +1,12 @@
 package com.vyorasound.app.presentation.profile
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,6 +41,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,25 +49,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vyorasound.app.domain.model.Artist
 import com.vyorasound.app.domain.model.Song
+import com.vyorasound.app.domain.model.SearchFilter
+import com.vyorasound.app.domain.repository.MusicRepository
 import com.vyorasound.app.presentation.components.NexaArtwork
 import com.vyorasound.app.presentation.theme.NexaColors
 
 /*
- * Design Read: Android music profile and first-run preference setup for everyday listeners,
- * in Vyora's quiet listening-room language. ENERGY 2 / RHYTHM 3 / MOTION 2.
- * Artwork and one listening-time figure carry the focus; graphite surfaces group related
- * information, while lavender is reserved for selections and the primary action.
+ * Design Read: a calm, editorial music identity flow and listening dashboard.
+ * ENERGY 2 / RHYTHM 3 / MOTION 2. Charcoal surfaces, lavender as the single accent,
+ * image-led artist choices, restrained transitions, clear hierarchy and no decorative glass.
  */
-
 private val tasteGenres = listOf(
     "Pop", "Indie", "R&B", "Hip-hop", "Rock", "Jazz",
     "Electronic", "Dangdut", "K-pop", "Akustik", "Klasik", "Alternative"
 )
-
 private val artistSuggestions = listOf(
     "Hindia", "Tulus", "NIKI", "Bernadya", "Mahalini", "Juicy Luicy",
     "Pamungkas", "Fourtwnty", "Sal Priadi", "Nadin Amizah", "Sheila On 7", "Dewa 19"
@@ -66,82 +77,132 @@ private val artistSuggestions = listOf(
 
 @Composable
 fun MusicTasteOnboardingScreen(
+    name: String,
     initialGenres: List<String>,
     initialArtists: List<String>,
+    musicRepository: MusicRepository,
     modifier: Modifier = Modifier,
-    onSave: (List<String>, List<String>) -> Unit
+    onSave: (String, List<String>, List<String>) -> Unit
 ) {
+    var page by remember { mutableStateOf(0) }
+    var displayName by remember(name) { mutableStateOf(name) }
     var selectedGenres by remember(initialGenres) { mutableStateOf(initialGenres.toSet()) }
-    var artistText by remember(initialArtists) { mutableStateOf(initialArtists.joinToString(", ")) }
+    var selectedArtistNames by remember(initialArtists) { mutableStateOf(initialArtists.toSet()) }
+    var artistProfiles by remember { mutableStateOf<List<Artist>>(emptyList()) }
+
+    LaunchedEffect(selectedArtistNames, page) {
+        if (page != 2 || selectedArtistNames.isEmpty()) return@LaunchedEffect
+        val loaded = selectedArtistNames.take(10).mapNotNull { artistName ->
+            musicRepository.search(artistName, SearchFilter.ARTISTS).getOrNull()?.artists?.firstOrNull()
+        }
+        artistProfiles = loaded.distinctBy { it.browseId }
+    }
 
     Column(
         modifier = modifier.fillMaxSize().background(NexaColors.Background)
             .statusBarsPadding().navigationBarsPadding().imePadding()
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Vyora", style = MaterialTheme.typography.titleLarge, color = NexaColors.TextPrimary)
+            Text("VYORA", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 2.sp), color = NexaColors.TextPrimary)
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { onSave(emptyList(), emptyList()) }) {
-                Text("Lewati", color = NexaColors.TextSecondary)
+            Text("${page + 1} / 3", style = MaterialTheme.typography.labelMedium, color = NexaColors.TextSecondary)
+        }
+
+        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(3) { index ->
+                Box(
+                    Modifier.weight(1f).height(3.dp).clip(CircleShape)
+                        .background(if (index <= page) NexaColors.Primary else NexaColors.GlassBorderSubtle)
+                )
             }
         }
 
-        Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Mulai dari musik yang kamu suka.", style = MaterialTheme.typography.displaySmall, color = NexaColors.TextPrimary)
-                Text(
-                    "Pilih beberapa genre dan artis favorit. Beranda dan Jelajahi akan menyesuaikan pilihanmu, kamu tetap menentukan lagu yang diputar.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = NexaColors.TextSecondary
-                )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Genre favorit", style = MaterialTheme.typography.titleLarge, color = NexaColors.TextPrimary)
-                Text("Pilih semua yang cocok.", style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary)
-                GenreChoices(selectedGenres) { genre ->
-                    selectedGenres = if (genre in selectedGenres) selectedGenres - genre else selectedGenres + genre
+        AnimatedContent(
+            targetState = page,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            transitionSpec = {
+                if (initialState == 0 && targetState == 1) {
+                    fadeIn(tween(360)) togetherWith fadeOut(tween(220))
+                } else {
+                    slideInVertically(initialOffsetY = { it / 5 }, animationSpec = tween(360)) + fadeIn(tween(360)) togetherWith fadeOut(tween(200))
+                }
+            },
+            label = "taste-onboarding-pages"
+        ) { currentPage ->
+            Column(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 22.dp).padding(top = 30.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(22.dp)
+            ) {
+                when (currentPage) {
+                    0 -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("BIAR KAMI MENYAPA KAMU", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.6.sp), color = NexaColors.Primary)
+                            Text("Nama kamu siapa?", style = MaterialTheme.typography.displaySmall, color = NexaColors.TextPrimary)
+                            Text("Kami gunakan nama ini untuk menyambutmu di Vyora.", style = MaterialTheme.typography.bodyLarge, color = NexaColors.TextSecondary)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = displayName,
+                            onValueChange = { displayName = it.take(40) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Nama panggilan") },
+                            placeholder = { Text("Tulis nama kamu") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                    }
+                    1 -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("SELERA MUSIK", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.6.sp), color = NexaColors.Primary)
+                            Text("Apa genre favoritmu?", style = MaterialTheme.typography.displaySmall, color = NexaColors.TextPrimary)
+                            Text("Pilih beberapa yang paling sering kamu dengarkan. Nanti kami sesuaikan rekomendasi Beranda dan Jelajahi.", style = MaterialTheme.typography.bodyLarge, color = NexaColors.TextSecondary)
+                        }
+                        GenreChoices(selectedGenres) { genre ->
+                            selectedGenres = if (genre in selectedGenres) selectedGenres - genre else selectedGenres + genre
+                        }
+                    }
+                    else -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("ARTIS PILIHAN", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.6.sp), color = NexaColors.Primary)
+                            Text("Siapa artis favoritmu?", style = MaterialTheme.typography.displaySmall, color = NexaColors.TextPrimary)
+                            Text("Pilih wajah dan nama yang kamu kenal. Kamu bisa memilih lebih dari satu.", style = MaterialTheme.typography.bodyLarge, color = NexaColors.TextSecondary)
+                        }
+                        ArtistChoices(selectedArtistNames, artistProfiles) { artist ->
+                            selectedArtistNames = if (artist in selectedArtistNames) selectedArtistNames - artist else selectedArtistNames + artist
+                        }
+                        Text("Pilihanmu: ${selectedArtistNames.size} artis", style = MaterialTheme.typography.labelMedium, color = NexaColors.TextSecondary)
+                    }
                 }
             }
-
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Artis favorit", style = MaterialTheme.typography.titleLarge, color = NexaColors.TextPrimary)
-                Text("Pilih saran atau tulis nama artis sendiri.", style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary)
-                ArtistChoices(artistText) { artistText = it }
-                OutlinedTextField(
-                    value = artistText,
-                    onValueChange = { artistText = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Nama artis") },
-                    placeholder = { Text("Contoh: Hindia, NIKI, Tulus") },
-                    supportingText = { Text("Pisahkan beberapa nama dengan koma") },
-                    minLines = 2,
-                    shape = RoundedCornerShape(14.dp)
-                )
-            }
         }
 
         Column(
-            modifier = Modifier.fillMaxWidth().background(NexaColors.Background)
-                .padding(horizontal = 20.dp, vertical = 14.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Button(
                 onClick = {
-                    onSave(selectedGenres.toList(), artistText.split(",").map { it.trim() }.filter { it.isNotBlank() }.distinct())
+                    when (page) {
+                        0 -> if (displayName.isNotBlank()) page = 1
+                        1 -> page = 2
+                        else -> onSave(displayName.trim(), selectedGenres.toList(), selectedArtistNames.toList())
+                    }
                 },
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = NexaColors.Primary, contentColor = NexaColors.OnPrimary),
                 contentPadding = PaddingValues(horizontal = 20.dp)
             ) {
-                Text("Simpan selera musik", style = MaterialTheme.typography.titleMedium)
+                Text(if (page == 2) "Selesai" else "Lanjutkan", style = MaterialTheme.typography.titleMedium)
+            }
+            if (page > 0) {
+                TextButton(onClick = { page-- }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Kembali", color = NexaColors.TextSecondary)
+                }
             }
         }
     }
@@ -149,99 +210,104 @@ fun MusicTasteOnboardingScreen(
 
 @Composable
 fun ProfileScreen(
+    name: String,
     totalListeningMs: Long,
     totalPlays: Int,
     preferredGenres: List<String>,
     preferredArtists: List<String>,
+    artistProfiles: List<Artist>,
     recentlyPlayed: List<Song>,
+    musicRepository: MusicRepository,
     onBack: () -> Unit,
-    onSaveMusicTaste: (List<String>, List<String>) -> Unit,
+    onSaveMusicTaste: (String, List<String>, List<String>) -> Unit,
     onPlaySong: (Song, List<Song>?) -> Unit
 ) {
     var editingTaste by remember { mutableStateOf(false) }
+    var displayName by remember(name) { mutableStateOf(name) }
     var selectedGenres by remember(preferredGenres) { mutableStateOf(preferredGenres.toSet()) }
-    var artistText by remember(preferredArtists) { mutableStateOf(preferredArtists.joinToString(", ")) }
+    var selectedArtists by remember(preferredArtists) { mutableStateOf(preferredArtists.toSet()) }
+    var resolvedArtists by remember(artistProfiles) { mutableStateOf(artistProfiles) }
 
-    val safeTime = totalListeningMs.coerceAtLeast(0L)
-    val hours = safeTime / 3_600_000L
-    val minutes = (safeTime % 3_600_000L) / 60_000L
-    val listeningLabel = when {
-        hours > 0L -> "${hours}j ${minutes}m"
-        minutes > 0L -> "${minutes} menit"
-        else -> "0 menit"
+    LaunchedEffect(selectedArtists, editingTaste) {
+        if (!editingTaste || selectedArtists.isEmpty()) return@LaunchedEffect
+        resolvedArtists = selectedArtists.take(10).mapNotNull { artistName ->
+            musicRepository.search(artistName, SearchFilter.ARTISTS).getOrNull()?.artists?.firstOrNull()
+        }.distinctBy { it.browseId }
     }
-    val mostCommonArtist = recentlyPlayed.map { it.artist.trim() }.filter { it.isNotBlank() }
-        .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
 
-    Column(
-        modifier = Modifier.fillMaxSize().background(NexaColors.Background).statusBarsPadding()
-    ) {
+    val totalMs = totalListeningMs.coerceAtLeast(0L)
+    val hours = totalMs / 3_600_000L
+    val minutes = (totalMs % 3_600_000L) / 60_000L
+    val listeningLabel = if (hours > 0) "${hours}j ${minutes}m" else "${minutes} menit"
+    val artistCounts = recentlyPlayed.map { it.artist.trim() }.filter { it.isNotBlank() }.groupingBy { it }.eachCount()
+        .entries.sortedByDescending { it.value }.take(5)
+    val maxCount = artistCounts.maxOfOrNull { it.value }?.coerceAtLeast(1) ?: 1
+
+    Column(Modifier.fillMaxSize().background(NexaColors.Background).statusBarsPadding()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Rounded.ArrowBack, contentDescription = "Kembali", tint = NexaColors.TextPrimary)
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(Modifier.weight(1f)) {
                 Text("Profil musik", style = MaterialTheme.typography.headlineSmall, color = NexaColors.TextPrimary)
-                Text("Selera dan aktivitas mendengarkan", style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary)
+                Text("Ruang dengarmu", style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary)
             }
             Icon(Icons.Rounded.Person, contentDescription = null, tint = NexaColors.Primary, modifier = Modifier.size(25.dp))
-            Spacer(Modifier.size(8.dp))
         }
 
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 24.dp).navigationBarsPadding(),
+            Modifier.weight(1f).verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp).padding(top = 16.dp, bottom = 28.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Ruang dengarmu.", style = MaterialTheme.typography.displaySmall, color = NexaColors.TextPrimary)
-                Text("Statistik dan pilihan musik yang tersimpan di perangkat ini.", style = MaterialTheme.typography.bodyMedium, color = NexaColors.TextSecondary)
+                Text("Halo, ${name.ifBlank { "pendengar" }}.", style = MaterialTheme.typography.displaySmall, color = NexaColors.TextPrimary)
+                Text("Inilah ringkasan perjalanan musikmu.", style = MaterialTheme.typography.bodyMedium, color = NexaColors.TextSecondary)
             }
 
             Column(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                    .background(NexaColors.Surface).border(1.dp, NexaColors.GlassBorderSubtle, RoundedCornerShape(22.dp))
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(NexaColors.Surface)
+                    .border(1.dp, NexaColors.GlassBorderSubtle, RoundedCornerShape(22.dp)).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Total waktu mendengarkan", style = MaterialTheme.typography.titleSmall, color = NexaColors.TextSecondary)
+                Text("TOTAL WAKTU MENDENGARKAN", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.1.sp), color = NexaColors.TextSecondary)
                 Text(listeningLabel, style = MaterialTheme.typography.displaySmall.copy(fontSize = 38.sp, lineHeight = 44.sp), color = NexaColors.Primary)
-                Text("Dihitung saat musik benar-benar sedang diputar.", style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary)
                 Box(Modifier.fillMaxWidth().height(1.dp).background(NexaColors.GlassBorderSubtle))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(totalPlays.toString(), style = MaterialTheme.typography.headlineSmall, color = NexaColors.TextPrimary)
-                        Text("Lagu diputar", style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary)
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(recentlyPlayed.size.toString(), style = MaterialTheme.typography.headlineSmall, color = NexaColors.TextPrimary)
-                        Text("Di riwayat terakhir", style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary)
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    StatValue(totalPlays.toString(), "Total pemutaran", Modifier.weight(1f))
+                    StatValue(recentlyPlayed.size.toString(), "Riwayat tersimpan", Modifier.weight(1f))
+                    StatValue(artistCounts.size.toString(), "Artis aktif", Modifier.weight(1f))
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Riwayat terakhir", style = MaterialTheme.typography.titleLarge, color = NexaColors.TextPrimary)
-                if (recentlyPlayed.isEmpty()) {
-                    Text("Belum ada lagu di riwayat. Putar musik untuk mulai mengisi profilmu.", style = MaterialTheme.typography.bodyMedium, color = NexaColors.TextSecondary)
-                } else {
-                    if (mostCommonArtist != null) {
-                        Text("Artis yang paling sering muncul: $mostCommonArtist", style = MaterialTheme.typography.bodySmall, color = NexaColors.Primary)
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Artis yang sering diputar", style = MaterialTheme.typography.titleLarge, color = NexaColors.TextPrimary)
+                        Text("Berdasarkan riwayat lagu terbaru", style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary)
                     }
-                    recentlyPlayed.take(5).forEach { song ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                .clickable { onPlaySong(song, recentlyPlayed) }.padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            NexaArtwork(url = song.thumbnailUrl, contentDescription = song.title, modifier = Modifier.size(48.dp), shape = RoundedCornerShape(10.dp))
-                            Spacer(Modifier.size(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(song.title, style = MaterialTheme.typography.titleSmall, color = NexaColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(song.artist, style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${recentlyPlayed.size} lagu", style = MaterialTheme.typography.labelSmall, color = NexaColors.TextSecondary)
+                }
+                if (artistCounts.isEmpty()) {
+                    Text("Grafik akan terisi setelah kamu mendengarkan musik.", style = MaterialTheme.typography.bodyMedium, color = NexaColors.TextSecondary)
+                } else {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(NexaColors.Surface).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        artistCounts.forEach { entry ->
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(entry.key, style = MaterialTheme.typography.bodyMedium, color = NexaColors.TextPrimary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${entry.value} lagu", style = MaterialTheme.typography.labelSmall, color = NexaColors.TextSecondary)
+                                }
+                                Canvas(Modifier.fillMaxWidth().height(7.dp)) {
+                                    drawRoundRect(color = NexaColors.GlassBorderSubtle, cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
+                                    drawRoundRect(color = NexaColors.Primary, size = androidx.compose.ui.geometry.Size(size.width * entry.value / maxCount, size.height), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
+                                }
                             }
                         }
                     }
@@ -249,58 +315,50 @@ fun ProfileScreen(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Selera musik", style = MaterialTheme.typography.titleLarge, color = NexaColors.TextPrimary, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { editingTaste = !editingTaste }) {
-                        Text(if (editingTaste) "Tutup edit" else "Ubah", color = NexaColors.Primary)
+                Text("Baru didengarkan", style = MaterialTheme.typography.titleLarge, color = NexaColors.TextPrimary)
+                if (recentlyPlayed.isEmpty()) {
+                    Text("Belum ada riwayat lagu.", style = MaterialTheme.typography.bodyMedium, color = NexaColors.TextSecondary)
+                } else recentlyPlayed.take(5).forEach { song ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onPlaySong(song, recentlyPlayed) }.padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        NexaArtwork(song.thumbnailUrl, song.title, Modifier.size(48.dp), RoundedCornerShape(10.dp))
+                        Spacer(Modifier.size(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(song.title, style = MaterialTheme.typography.titleSmall, color = NexaColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(song.artist, style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
+            }
 
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Selera musik", style = MaterialTheme.typography.titleLarge, color = NexaColors.TextPrimary, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { editingTaste = !editingTaste }) { Text(if (editingTaste) "Tutup" else "Ubah", color = NexaColors.Primary) }
+                }
                 if (editingTaste) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                            .background(NexaColors.Surface).border(1.dp, NexaColors.GlassBorderSubtle, RoundedCornerShape(18.dp)).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Text("Genre favorit", style = MaterialTheme.typography.titleSmall, color = NexaColors.TextPrimary)
-                        GenreChoices(selectedGenres) { genre ->
-                            selectedGenres = if (genre in selectedGenres) selectedGenres - genre else selectedGenres + genre
-                        }
-                        Text("Artis favorit", style = MaterialTheme.typography.titleSmall, color = NexaColors.TextPrimary)
-                        ArtistChoices(artistText) { artistText = it }
-                        OutlinedTextField(
-                            value = artistText,
-                            onValueChange = { artistText = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Nama artis") },
-                            placeholder = { Text("Hindia, NIKI, Tulus") },
-                            supportingText = { Text("Pisahkan nama dengan koma") },
-                            minLines = 2,
-                            shape = RoundedCornerShape(14.dp)
-                        )
-                        Button(
-                            onClick = {
-                                onSaveMusicTaste(selectedGenres.toList(), artistText.split(",").map { it.trim() }.filter { it.isNotBlank() }.distinct())
-                                editingTaste = false
-                            },
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = NexaColors.Primary, contentColor = NexaColors.OnPrimary)
-                        ) { Text("Simpan perubahan") }
-                    }
+                    OutlinedTextField(value = displayName, onValueChange = { displayName = it.take(40) }, modifier = Modifier.fillMaxWidth(), label = { Text("Nama panggilan") }, singleLine = true)
+                    Text("Genre favorit", style = MaterialTheme.typography.labelMedium, color = NexaColors.TextSecondary)
+                    GenreChoices(selectedGenres) { genre -> selectedGenres = if (genre in selectedGenres) selectedGenres - genre else selectedGenres + genre }
+                    Text("Artis favorit", style = MaterialTheme.typography.labelMedium, color = NexaColors.TextSecondary)
+                    ArtistChoices(selectedArtists, resolvedArtists) { artist -> selectedArtists = if (artist in selectedArtists) selectedArtists - artist else selectedArtists + artist }
+                    Button(
+                        onClick = {
+                            onSaveMusicTaste(displayName.trim(), selectedGenres.toList(), selectedArtists.toList())
+                            editingTaste = false
+                        },
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = NexaColors.Primary, contentColor = NexaColors.OnPrimary)
+                    ) { Text("Simpan perubahan") }
                 } else {
                     Text("Genre", style = MaterialTheme.typography.labelMedium, color = NexaColors.TextSecondary)
-                    if (preferredGenres.isEmpty()) {
-                        Text("Belum ada genre pilihan.", style = MaterialTheme.typography.bodyMedium, color = NexaColors.TextSecondary)
-                    } else {
-                        GenreSummary(preferredGenres)
-                    }
-                    Text("Artis", style = MaterialTheme.typography.labelMedium, color = NexaColors.TextSecondary)
-                    Text(
-                        preferredArtists.takeIf { it.isNotEmpty() }?.joinToString(" · ") ?: "Belum ada artis pilihan.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (preferredArtists.isEmpty()) NexaColors.TextSecondary else NexaColors.TextPrimary
-                    )
+                    if (preferredGenres.isEmpty()) Text("Belum ada pilihan genre.", color = NexaColors.TextSecondary)
+                    else GenreSummary(preferredGenres)
+                    Text("Artis favorit", style = MaterialTheme.typography.labelMedium, color = NexaColors.TextSecondary)
+                    ArtistPortraits(artistProfiles)
                 }
             }
         }
@@ -308,11 +366,21 @@ fun ProfileScreen(
 }
 
 @Composable
+private fun StatValue(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(value, style = MaterialTheme.typography.headlineSmall, color = NexaColors.TextPrimary)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = NexaColors.TextSecondary, maxLines = 2)
+    }
+}
+
+@Composable
 private fun GenreChoices(selected: Set<String>, onToggle: (String) -> Unit) {
-    tasteGenres.chunked(3).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            row.forEach { genre ->
-                FilterChip(selected = genre in selected, onClick = { onToggle(genre) }, label = { Text(genre) }, shape = RoundedCornerShape(12.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        tasteGenres.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                row.forEach { genre ->
+                    FilterChip(selected = genre in selected, onClick = { onToggle(genre) }, label = { Text(genre) }, shape = RoundedCornerShape(12.dp))
+                }
             }
         }
     }
@@ -320,14 +388,13 @@ private fun GenreChoices(selected: Set<String>, onToggle: (String) -> Unit) {
 
 @Composable
 private fun GenreSummary(genres: List<String>) {
-    genres.chunked(3).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            row.forEach { genre ->
-                Box(
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                        .background(NexaColors.Primary.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 7.dp)
-                ) {
-                    Text(genre, style = MaterialTheme.typography.labelMedium, color = NexaColors.Primary)
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        genres.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                row.forEach { genre ->
+                    Box(Modifier.clip(RoundedCornerShape(10.dp)).background(NexaColors.Primary.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 7.dp)) {
+                        Text(genre, style = MaterialTheme.typography.labelMedium, color = NexaColors.Primary)
+                    }
                 }
             }
         }
@@ -335,21 +402,49 @@ private fun GenreSummary(genres: List<String>) {
 }
 
 @Composable
-private fun ArtistChoices(artistText: String, onArtistTextChange: (String) -> Unit) {
-    val selected = artistText.split(",").map { it.trim() }.filter { it.isNotBlank() }
-    artistSuggestions.chunked(3).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            row.forEach { artist ->
-                val isSelected = selected.any { it.equals(artist, ignoreCase = true) }
-                FilterChip(
-                    selected = isSelected,
-                    onClick = {
-                        val next = if (isSelected) selected.filterNot { it.equals(artist, ignoreCase = true) } else selected + artist
-                        onArtistTextChange(next.distinct().joinToString(", "))
-                    },
-                    label = { Text(artist, maxLines = 1) },
-                    shape = RoundedCornerShape(12.dp)
-                )
+private fun ArtistChoices(selected: Set<String>, profiles: List<Artist>, onToggle: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        artistSuggestions.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { artistName ->
+                    val artist = profiles.firstOrNull { it.name.equals(artistName, ignoreCase = true) }
+                    val isSelected = artistName in selected
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                            .background(if (isSelected) NexaColors.Primary.copy(alpha = 0.12f) else NexaColors.Surface)
+                            .border(1.dp, if (isSelected) NexaColors.Primary else NexaColors.GlassBorderSubtle, RoundedCornerShape(16.dp))
+                            .clickable { onToggle(artistName) }.padding(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (artist?.thumbnailUrl?.isNotBlank() == true) {
+                            NexaArtwork(artist.thumbnailUrl, artist.name, Modifier.size(76.dp).clip(CircleShape), CircleShape)
+                        } else {
+                            Box(Modifier.size(76.dp).clip(CircleShape).background(NexaColors.Background), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Person, contentDescription = null, tint = NexaColors.TextSecondary, modifier = Modifier.size(30.dp))
+                            }
+                        }
+                        Text(artistName, style = MaterialTheme.typography.labelLarge, color = NexaColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (isSelected) "Dipilih" else "Pilih artis", style = MaterialTheme.typography.labelSmall, color = if (isSelected) NexaColors.Primary else NexaColors.TextSecondary)
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArtistPortraits(artists: List<Artist>) {
+    if (artists.isEmpty()) {
+        Text("Pilih artis favorit untuk menampilkan koleksinya.", style = MaterialTheme.typography.bodyMedium, color = NexaColors.TextSecondary)
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            artists.take(5).forEach { artist ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    NexaArtwork(artist.thumbnailUrl, artist.name, Modifier.size(54.dp).clip(CircleShape), CircleShape)
+                    Text(artist.name, style = MaterialTheme.typography.labelSmall, color = NexaColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

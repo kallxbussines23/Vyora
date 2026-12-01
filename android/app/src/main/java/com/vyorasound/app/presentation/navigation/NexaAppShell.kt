@@ -146,6 +146,7 @@ fun NexaAppShell(container: AppContainer) {
     val likedSongs by container.libraryRepository.likedSongs.collectAsStateWithLifecycle(initialValue = emptyList())
     val recentlyPlayed by container.libraryRepository.recentlyPlayed.collectAsStateWithLifecycle(initialValue = emptyList())
     val tasteSetupDone by container.dataStore.tasteSetupDoneFlow.collectAsStateWithLifecycle(initialValue = true)
+    val profileName by container.dataStore.profileNameFlow.collectAsStateWithLifecycle(initialValue = "")
     val preferredGenres by container.dataStore.preferredGenresFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val preferredArtists by container.dataStore.preferredArtistsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val totalListeningMs by container.dataStore.totalListeningMsFlow.collectAsStateWithLifecycle(initialValue = 0L)
@@ -156,6 +157,7 @@ fun NexaAppShell(container: AppContainer) {
     var songForPlaylistSheet by remember { mutableStateOf<Song?>(null) }
     var showYouTubeSignIn by remember { mutableStateOf(false) }
     var showTasteOnboarding by remember { mutableStateOf(false) }
+    var profileArtistResults by remember { mutableStateOf(emptyList<Artist>()) }
     var showVyoraIntro by remember { mutableStateOf(true) }
     var scrollPulse by remember { mutableIntStateOf(0) }
     var isScrollingContent by remember { mutableStateOf(false) }
@@ -213,9 +215,18 @@ fun NexaAppShell(container: AppContainer) {
         exploreViewModel.setMusicTaste(preferredGenres, preferredArtists)
     }
 
-    val onSaveMusicTaste: (List<String>, List<String>) -> Unit = { genres, artists ->
+    LaunchedEffect(preferredArtists, showTasteOnboarding, currentRoute) {
+        val shouldLoad = preferredArtists.isNotEmpty()
+        if (shouldLoad) {
+            profileArtistResults = preferredArtists.take(8).mapNotNull { artistName ->
+                container.musicRepository.search(artistName, com.vyorasound.app.domain.model.SearchFilter.ARTISTS).getOrNull()?.artists?.firstOrNull()
+            }.distinctBy { it.browseId }
+        }
+    }
+
+    val onSaveMusicTaste: (String, List<String>, List<String>) -> Unit = { name, genres, artists ->
         scope.launch {
-            container.dataStore.saveMusicTaste(genres, artists)
+            container.dataStore.saveMusicTaste(name, genres, artists)
             homeViewModel.loadHome(isRefresh = true)
             exploreViewModel.loadExplore(isRefresh = true)
             showTasteOnboarding = false
@@ -357,11 +368,14 @@ fun NexaAppShell(container: AppContainer) {
 
                 composable(NexaRoutes.PROFILE) {
                     ProfileScreen(
+                        name = profileName,
                         totalListeningMs = totalListeningMs,
                         totalPlays = totalPlays,
                         preferredGenres = preferredGenres,
                         preferredArtists = preferredArtists,
+                        artistProfiles = profileArtistResults,
                         recentlyPlayed = recentlyPlayed,
+                        musicRepository = container.musicRepository,
                         onBack = { navController.popBackStack() },
                         onSaveMusicTaste = onSaveMusicTaste,
                         onPlaySong = onPlaySong
@@ -562,8 +576,10 @@ fun NexaAppShell(container: AppContainer) {
 
             if (showTasteOnboarding) {
                 MusicTasteOnboardingScreen(
+                    name = profileName,
                     initialGenres = preferredGenres,
                     initialArtists = preferredArtists,
+                    musicRepository = container.musicRepository,
                     modifier = Modifier.fillMaxSize().align(Alignment.TopCenter),
                     onSave = onSaveMusicTaste
                 )
