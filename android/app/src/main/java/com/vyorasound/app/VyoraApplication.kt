@@ -13,7 +13,7 @@ import com.vyorasound.app.repository.DataStoreLibraryRepository
 import com.vyorasound.app.repository.InnerTubeMusicRepository
 
 class AppContainer(application: Application) {
-    private val dataStore = VyoraDataStore(
+    val dataStore = VyoraDataStore(
         context = application.applicationContext,
         moshi = NetworkModule.moshi
     )
@@ -37,7 +37,8 @@ class AppContainer(application: Application) {
         PlayerController(
             context = application.applicationContext,
             musicRepository = musicRepository,
-            libraryRepository = libraryRepository
+            libraryRepository = libraryRepository,
+            dataStore = dataStore
         )
     }
 }
