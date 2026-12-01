@@ -37,6 +37,9 @@ class HomeViewModel(
     private val libraryRepository: LibraryRepository
 ) : ViewModel() {
 
+    private var preferredGenres: List<String> = emptyList()
+    private var preferredArtists: List<String> = emptyList()
+
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
@@ -55,6 +58,13 @@ class HomeViewModel(
         loadHome(isRefresh = false)
     }
 
+    fun setMusicTaste(genres: List<String>, artists: List<String>) {
+        if (preferredGenres == genres && preferredArtists == artists) return
+        preferredGenres = genres
+        preferredArtists = artists
+        loadHome(isRefresh = true)
+    }
+
     fun loadHome(isRefresh: Boolean = true) {
         viewModelScope.launch {
             _uiState.update {
@@ -68,11 +78,8 @@ class HomeViewModel(
             try {
                 coroutineScope {
                     val recentSeed = libraryRepository.recentlyPlayed.first().firstOrNull()
-                    val recQuery = if (recentSeed != null) {
-                        "${recentSeed.artist} lagu indonesia populer"
-                    } else {
-                        "Tulus Hindia Bernadya Mahalini lagu populer"
-                    }
+                    val tasteQuery = (preferredArtists + preferredGenres).distinct().joinToString(" ")
+                    val recQuery = tasteQuery.ifBlank { recentSeed?.artist ?: "Tulus Hindia Bernadya Mahalini" } + " lagu populer"
 
                     val homeDeferred = async { musicRepository.getHomeFeed() }
                     val exploreDeferred = async { musicRepository.getExploreFeed() }
