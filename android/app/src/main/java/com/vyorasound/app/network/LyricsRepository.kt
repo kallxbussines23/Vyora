@@ -2,7 +2,6 @@ package com.vyorasound.app.network
 
 import android.content.Context
 import com.vyorasound.app.domain.model.Song
-import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -53,6 +52,7 @@ object LyricsRepository {
             // A synced result is more useful for the live player. If no source has
             // timing data, keep the first validated plain-text result as fallback.
             val result = candidates.firstOrNull { !it.syncedLyrics.isNullOrBlank() }
+                ?: candidates.firstOrNull { it.provider == "YouTube Music" && !it.plainLyrics.isNullOrBlank() }
                 ?: candidates.firstOrNull { !it.plainLyrics.isNullOrBlank() }
 
             val edit = preferences.edit().putLong("time_$key", now)
