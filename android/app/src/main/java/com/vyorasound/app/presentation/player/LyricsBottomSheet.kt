@@ -122,6 +122,9 @@ fun LyricsBottomSheet(song: Song, positionMs: Long, onDismiss: () -> Unit) {
                     )
                     Text(song.title, style = MaterialTheme.typography.titleMedium, color = NexaColors.TextPrimary, maxLines = 1)
                     Text(song.artist, style = MaterialTheme.typography.bodySmall, color = NexaColors.TextSecondary, maxLines = 1)
+                    lyrics?.provider?.let { source ->
+                        Text("Sumber: $source", style = MaterialTheme.typography.labelSmall, color = NexaColors.Primary, maxLines = 1)
+                    }
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Rounded.Close, contentDescription = "Tutup lirik", tint = NexaColors.TextSecondary)
