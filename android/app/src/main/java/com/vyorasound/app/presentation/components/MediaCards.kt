@@ -52,6 +52,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.vyorasound.app.R
@@ -144,6 +145,59 @@ fun SectionHeader(
 }
 
 @Composable
+fun SongCoverArtwork(
+    title: String,
+    thumbnailUrl: String,
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(12.dp),
+    isPlaying: Boolean = false
+) {
+    Box(modifier = modifier.clip(shape)) {
+        NexaArtwork(
+            url = thumbnailUrl,
+            contentDescription = title,
+            shape = shape,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)),
+                        startY = 0f
+                    )
+                )
+        )
+        Text(
+            text = title,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(horizontal = 7.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                lineHeight = 11.sp
+            ),
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (isPlaying) {
+            Icon(
+                imageVector = Icons.Rounded.GraphicEq,
+                contentDescription = "Sedang diputar",
+                tint = NexaColors.Primary,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(5.dp)
+                    .size(17.dp)
+            )
+        }
+    }
+}
+
+@Composable
 fun ShelfMediaCard(
     item: MediaShelfItem,
     onSongClick: (Song) -> Unit,
@@ -157,11 +211,12 @@ fun ShelfMediaCard(
         is MediaShelfItem.SongItem -> {
             SquareMediaCard(
                 title = item.song.title,
-                subtitle = item.song.artist,
+                subtitle = "",
                 thumbnailUrl = item.song.thumbnailUrl,
                 width = cardWidth,
                 isRound = false,
                 showPlayBadge = true,
+                titleOnArtwork = true,
                 onClick = { onSongClick(item.song) }
             )
         }
@@ -217,6 +272,7 @@ fun SquareMediaCard(
     width: Dp = 152.dp,
     isRound: Boolean = false,
     showPlayBadge: Boolean = false,
+    titleOnArtwork: Boolean = false,
     onClick: () -> Unit
 ) {
     val shape = if (isRound) CircleShape else RoundedCornerShape(18.dp)
@@ -227,12 +283,21 @@ fun SquareMediaCard(
         horizontalAlignment = if (isRound) Alignment.CenterHorizontally else Alignment.Start
     ) {
         Box(modifier = Modifier.size(width)) {
-            NexaArtwork(
-                url = thumbnailUrl,
-                contentDescription = title,
-                shape = shape,
-                modifier = Modifier.fillMaxSize()
-            )
+            if (titleOnArtwork) {
+                SongCoverArtwork(
+                    title = title,
+                    thumbnailUrl = thumbnailUrl,
+                    modifier = Modifier.fillMaxSize(),
+                    shape = shape
+                )
+            } else {
+                NexaArtwork(
+                    url = thumbnailUrl,
+                    contentDescription = title,
+                    shape = shape,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
             if (showPlayBadge) {
                 Box(
                     modifier = Modifier
@@ -252,15 +317,17 @@ fun SquareMediaCard(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(9.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = NexaColors.TextPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (subtitle.isNotBlank()) {
+        if (!titleOnArtwork) {
+            Spacer(modifier = Modifier.height(9.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = NexaColors.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (!titleOnArtwork && subtitle.isNotBlank()) {
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
@@ -352,66 +419,36 @@ fun SongRowItem(
                 )
             }
 
-            Box(modifier = Modifier.size(52.dp)) {
-                NexaArtwork(
-                    url = song.thumbnailUrl,
-                    contentDescription = song.title,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxSize()
-                )
-                if (isPlaying) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.Black.copy(alpha = 0.55f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.GraphicEq,
-                            contentDescription = "Now playing",
-                            tint = NexaColors.Primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-            }
+            SongCoverArtwork(
+                title = song.title,
+                thumbnailUrl = song.thumbnailUrl,
+                modifier = Modifier.size(68.dp),
+                shape = RoundedCornerShape(12.dp),
+                isPlaying = isPlaying
+            )
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = song.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (isPlaying) NexaColors.Primary else NexaColors.TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (song.isExplicit) {
-                        Icon(
-                            imageVector = Icons.Rounded.Explicit,
-                            contentDescription = "Explicit",
-                            tint = NexaColors.TextSecondary,
-                            modifier = Modifier
-                                .size(14.dp)
-                                .padding(end = 3.dp)
-                        )
-                    }
-                    val meta = buildString {
-                        append(song.artist)
-                        if (song.durationText.isNotBlank()) {
-                            append(" • ")
-                            append(song.durationText)
-                        }
-                    }
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (song.isExplicit) {
+                    Icon(
+                        imageVector = Icons.Rounded.Explicit,
+                        contentDescription = "Explicit",
+                        tint = NexaColors.TextSecondary,
+                        modifier = Modifier
+                            .size(14.dp)
+                            .padding(end = 3.dp)
+                    )
+                }
+                if (song.durationText.isNotBlank()) {
                     Text(
-                        text = meta,
+                        text = song.durationText,
                         style = MaterialTheme.typography.bodySmall,
                         color = NexaColors.TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 1
                     )
                 }
             }
