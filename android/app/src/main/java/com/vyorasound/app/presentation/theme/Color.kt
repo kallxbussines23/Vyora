@@ -21,16 +21,20 @@ private val DefaultPalette = VyoraPalette(
 
 // Liquid Glass: neutral smoked-glass foundation; lavender is only a restrained light accent.
 private val LiquidGlassPalette = VyoraPalette(
-    Color(0xFF17181D), Color(0xFF22232A), Color(0x66FFFFFF), Color(0x8AFFFFFF),
-    Color(0x24FFFFFF), Color(0x42FFFFFF), Color(0xCFFFFFFF), Color(0x66FFFFFF),
-    Color(0xFFE8E8F0), Color(0xFFD8C9F2), Color(0xFF24232B), Color(0xFFFFFEFF),
-    Color(0xFFD0CFD8), Color(0xFFFF91AE), Color(0xFF83E2D0)
+    Color(0xFF111218), Color(0xFF1B1D26), Color(0x661B1D27), Color(0x80272A36),
+    Color(0x38FFFFFF), Color(0x55FFFFFF), Color(0x8CFFFFFF), Color(0x45FFFFFF),
+    Color(0xFFCBB9F4), Color(0xFF9D82D9), Color(0xFF191522), Color(0xFFF7F5FC),
+    Color(0xFFE0DCEB), Color(0xFFFF91AE), Color(0xFF83E2D0)
 )
 
 object NexaColors {
     private var active by mutableStateOf(DefaultPalette)
+    private var activeThemeId by mutableStateOf(THEME_DEFAULT)
+
+    val IsLiquidGlass: Boolean get() = activeThemeId == THEME_LIQUID_GLASS
 
     fun applyTheme(themeId: String) {
+        activeThemeId = themeId
         active = if (themeId == THEME_LIQUID_GLASS) LiquidGlassPalette else DefaultPalette
     }
 
