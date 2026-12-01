@@ -220,60 +220,55 @@ fun SquareMediaCard(
     onClick: () -> Unit
 ) {
     val shape = if (isRound) CircleShape else RoundedCornerShape(18.dp)
-    GlassCard(
-        modifier = Modifier.width(width),
-        shape = RoundedCornerShape(20.dp),
-        backgroundAlpha = 0.45f,
-        onClick = onClick
+    Column(
+        modifier = Modifier
+            .width(width)
+            .clickable(onClick = onClick),
+        horizontalAlignment = if (isRound) Alignment.CenterHorizontally else Alignment.Start
     ) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            horizontalAlignment = if (isRound) Alignment.CenterHorizontally else Alignment.Start
-        ) {
-            Box(modifier = Modifier.size(width - 20.dp)) {
-                NexaArtwork(
-                    url = thumbnailUrl,
-                    contentDescription = title,
-                    shape = shape,
-                    modifier = Modifier.fillMaxSize()
-                )
-                if (showPlayBadge) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(6.dp)
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(NexaColors.Primary.copy(alpha = 0.92f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = "Play $title",
-                            tint = NexaColors.OnPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+        Box(modifier = Modifier.size(width)) {
+            NexaArtwork(
+                url = thumbnailUrl,
+                contentDescription = title,
+                shape = shape,
+                modifier = Modifier.fillMaxSize()
+            )
+            if (showPlayBadge) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(7.dp)
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(NexaColors.Primary),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = "Putar $title",
+                        tint = NexaColors.OnPrimary,
+                        modifier = Modifier.size(21.dp)
+                    )
                 }
             }
-            Spacer(modifier = Modifier.height(10.dp))
+        }
+        Spacer(modifier = Modifier.height(9.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = NexaColors.TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (subtitle.isNotBlank()) {
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = NexaColors.TextPrimary,
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = NexaColors.TextSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (subtitle.isNotBlank()) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = NexaColors.TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
         }
     }
 }

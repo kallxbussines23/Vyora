@@ -138,105 +138,68 @@ fun HomeScreen(
                     }
                 }
 
-                // Ambient Hero Banner / Quick Resume
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    backgroundAlpha = 0.55f,
-                    onClick = {
-                        val resumeTarget = recentlyPlayed.firstOrNull()
-                        if (resumeTarget != null) {
-                            onPlaySong(resumeTarget, recentlyPlayed)
-                        }
-                    }
-                ) {
-                    Box(
+                // Quiet resume feature: artwork and one clear action, no decorative banner.
+                val quickSong = recentlyPlayed.firstOrNull()
+                if (quickSong != null) {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(118.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(NexaColors.Surface)
+                            .clickable { onPlaySong(quickSong, recentlyPlayed) }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Image(
-                            painter = painterResource(R.drawable.img_vyora_ambient_hero),
-                            contentDescription = "Latar gelombang audio VYORA",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .alpha(0.5f)
+                        NexaArtwork(
+                            url = quickSong.thumbnailUrl,
+                            contentDescription = quickSong.title,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.size(76.dp)
                         )
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                text = "LANJUTKAN",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NexaColors.Primary
+                            )
+                            Text(
+                                text = quickSong.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = NexaColors.TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = quickSong.artist,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = NexaColors.TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         Box(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            NexaColors.Background.copy(alpha = 0.88f),
-                                            NexaColors.Background.copy(alpha = 0.35f)
-                                        )
-                                    )
-                                )
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(NexaColors.Primary),
+                            contentAlignment = Alignment.Center
                         ) {
-                            val quickSong = recentlyPlayed.firstOrNull()
-                            if (quickSong != null) {
-                                NexaArtwork(
-                                    url = quickSong.thumbnailUrl,
-                                    contentDescription = quickSong.title,
-                                    shape = RoundedCornerShape(16.dp),
-                                    modifier = Modifier.size(72.dp)
-                                )
-                                Spacer(modifier = Modifier.width(14.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = quickSong.title,
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = NexaColors.TextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = quickSong.artist,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = NexaColors.TextSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(NexaColors.Primary),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.PlayArrow,
-                                        contentDescription = "Putar ulang",
-                                        tint = NexaColors.OnPrimary,
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                }
-                            } else {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = "Mulai mendengarkan",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = NexaColors.TextPrimary
-                                    )
-                                    Text(
-                                        text = "Cari musik favoritmu.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = NexaColors.TextSecondary
-                                    )
-                                }
-                            }
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = "Putar kembali",
+                                tint = NexaColors.OnPrimary,
+                                modifier = Modifier.size(25.dp)
+                            )
                         }
                     }
+                } else {
+                    Text(
+                        text = "Temukan musik yang cocok dengan suasana hatimu.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = NexaColors.TextSecondary,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
                 }
             }
         }
