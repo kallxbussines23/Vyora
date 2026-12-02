@@ -1,8 +1,7 @@
 package com.vyorasound.app.presentation.player
 
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -138,16 +137,18 @@ fun LyricsInlineContent(song: Song, positionMs: Long, modifier: Modifier = Modif
                     } else if (index < activeIndex) 1f else 0f
                     val smoothRevealProgress by animateFloatAsState(
                         targetValue = revealProgress,
-                        animationSpec = tween(durationMillis = 150, easing = LinearOutSlowInEasing),
-                        label = "lyric_typewriter"
+                        animationSpec = spring(dampingRatio = 1f, stiffness = 500f),
+                        label = "lyric_smooth_follow"
                     )
                     val completedColor = NexaColors.Primary
                     val pendingColor = NexaColors.TextSecondary.copy(alpha = if (active) 0.58f else 1f)
-                    val sweepEdge = (smoothRevealProgress + 0.018f).coerceAtMost(1f)
+                    val sweepStart = (smoothRevealProgress - 0.045f).coerceAtLeast(0f)
+                    val sweepEdge = (smoothRevealProgress + 0.045f).coerceAtMost(1f)
                     val lineBrush = Brush.horizontalGradient(
                         colorStops = arrayOf(
                             0f to completedColor,
-                            smoothRevealProgress to completedColor,
+                            sweepStart to completedColor,
+                            smoothRevealProgress to completedColor.copy(alpha = 0.88f),
                             sweepEdge to pendingColor,
                             1f to pendingColor
                         )

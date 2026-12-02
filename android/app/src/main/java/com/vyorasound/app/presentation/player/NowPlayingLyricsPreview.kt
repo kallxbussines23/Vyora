@@ -7,7 +7,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -60,15 +60,17 @@ fun NowPlayingLyricsPreview(song: Song, positionMs: Long) {
             else ((positionMs - line.timeMs).toFloat() / duration).coerceIn(0f, 1f)
         val smoothProgress by animateFloatAsState(
             targetValue = progress,
-            animationSpec = tween(durationMillis = 180),
+            animationSpec = spring(dampingRatio = 1f, stiffness = 500f),
             label = "lyric_sweep_progress"
         )
-        val boundary = (smoothProgress + 0.012f).coerceAtMost(1f)
+        val sweepStart = (smoothProgress - 0.045f).coerceAtLeast(0f)
+        val boundary = (smoothProgress + 0.045f).coerceAtMost(1f)
         val muted = NexaColors.TextSecondary.copy(alpha = 0.82f)
         val lyricBrush = Brush.horizontalGradient(
             colorStops = arrayOf(
                 0f to NexaColors.Primary,
-                smoothProgress to NexaColors.Primary,
+                sweepStart to NexaColors.Primary,
+                smoothProgress to NexaColors.Primary.copy(alpha = 0.88f),
                 boundary to muted,
                 1f to muted
             )
