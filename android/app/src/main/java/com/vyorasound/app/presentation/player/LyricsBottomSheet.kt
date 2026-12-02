@@ -1,6 +1,6 @@
 package com.vyorasound.app.presentation.player
 
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -138,7 +138,7 @@ fun LyricsInlineContent(song: Song, positionMs: Long, modifier: Modifier = Modif
                     } else if (index < activeIndex) 1f else 0f
                     val smoothRevealProgress by animateFloatAsState(
                         targetValue = revealProgress,
-                        animationSpec = tween(durationMillis = 420, easing = LinearEasing),
+                        animationSpec = tween(durationMillis = 150, easing = LinearOutSlowInEasing),
                         label = "lyric_typewriter"
                     )
                     val visibleChars = (line.text.length * smoothRevealProgress).toInt().coerceIn(0, line.text.length)
