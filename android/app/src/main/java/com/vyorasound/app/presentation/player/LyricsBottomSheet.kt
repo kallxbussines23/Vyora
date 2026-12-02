@@ -141,20 +141,25 @@ fun LyricsInlineContent(song: Song, positionMs: Long, modifier: Modifier = Modif
                         animationSpec = tween(durationMillis = 150, easing = LinearOutSlowInEasing),
                         label = "lyric_typewriter"
                     )
-                    val visibleChars = (line.text.length * smoothRevealProgress).toInt().coerceIn(0, line.text.length)
-                    val lyricText = buildAnnotatedString {
-                        withStyle(SpanStyle(color = NexaColors.TextPrimary)) {
-                            append(line.text.take(visibleChars))
-                        }
-                        withStyle(SpanStyle(color = NexaColors.TextSecondary.copy(alpha = if (active) 0.42f else 1f))) {
-                            append(line.text.drop(visibleChars))
-                        }
-                    }
+                    val completedColor = NexaColors.Primary
+                    val pendingColor = NexaColors.TextSecondary.copy(alpha = if (active) 0.58f else 1f)
+                    val sweepEdge = (smoothRevealProgress + 0.018f).coerceAtMost(1f)
+                    val lineBrush = Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0f to completedColor,
+                            smoothRevealProgress to completedColor,
+                            sweepEdge to pendingColor,
+                            1f to pendingColor
+                        )
+                    )
                     Text(
-                        text = lyricText,
-                        fontSize = if (active) 29.sp else 24.sp,
-                        lineHeight = if (active) 37.sp else 32.sp,
-                        fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        text = line.text,
+                        style = androidx.compose.ui.text.TextStyle(
+                            brush = if (active) lineBrush else Brush.horizontalGradient(listOf(pendingColor, pendingColor)),
+                            fontSize = if (active) 29.sp else 24.sp,
+                            lineHeight = if (active) 37.sp else 32.sp,
+                            fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .then(if (active) Modifier.clip(RoundedCornerShape(12.dp)).background(NexaColors.Primary.copy(alpha = 0.09f)).padding(horizontal = 12.dp, vertical = 9.dp) else Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
