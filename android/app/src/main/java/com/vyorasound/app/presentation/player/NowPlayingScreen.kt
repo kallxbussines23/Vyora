@@ -302,6 +302,7 @@ fun NowPlayingScreen(
                             song.artistId?.let { id -> onClose(); onOpenArtist(Artist(id = id, name = song.artist)) }
                         }
                     )
+                    NowPlayingLyricsPreview(song = song, positionMs = playerState.positionMs)
                 }
                 IconButton(onClick = { onToggleLike(song) }, modifier = Modifier.size(52.dp).clip(CircleShape).background(NexaColors.Glass)) {
                     Icon(if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, contentDescription = "Sukai lagu", tint = if (isLiked) NexaColors.Primary else NexaColors.TextPrimary, modifier = Modifier.size(25.dp))
