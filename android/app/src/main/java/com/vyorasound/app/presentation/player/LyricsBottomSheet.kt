@@ -1,5 +1,8 @@
 package com.vyorasound.app.presentation.player
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -131,7 +136,12 @@ fun LyricsInlineContent(song: Song, positionMs: Long, modifier: Modifier = Modif
                     val revealProgress = if (active) {
                         ((positionMs - line.timeMs).toFloat() / (lineWindowMs * 0.82f)).coerceIn(0f, 1f)
                     } else if (index < activeIndex) 1f else 0f
-                    val visibleChars = (line.text.length * revealProgress).toInt().coerceIn(0, line.text.length)
+                    val smoothRevealProgress by animateFloatAsState(
+                        targetValue = revealProgress,
+                        animationSpec = tween(durationMillis = 420, easing = LinearEasing),
+                        label = "lyric_typewriter"
+                    )
+                    val visibleChars = (line.text.length * smoothRevealProgress).toInt().coerceIn(0, line.text.length)
                     val lyricText = buildAnnotatedString {
                         withStyle(SpanStyle(color = NexaColors.TextPrimary)) {
                             append(line.text.take(visibleChars))
