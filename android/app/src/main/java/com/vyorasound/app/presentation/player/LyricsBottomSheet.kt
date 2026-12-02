@@ -31,6 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -120,9 +124,24 @@ fun LyricsInlineContent(song: Song, positionMs: Long, modifier: Modifier = Modif
                     val line = timedLines[index]
                     val distance = kotlin.math.abs(index - activeIndex)
                     val active = index == activeIndex
+                    val nextLineTime = timedLines.getOrNull(index + 1)?.timeMs
+                    val lineWindowMs = (nextLineTime?.minus(line.timeMs) ?: 3200L).coerceAtLeast(900L)
+                    // Reveal is calculated from the actual playback position, not a separate timer.
+                    // Seeking or playback-speed changes therefore catch up immediately.
+                    val revealProgress = if (active) {
+                        ((positionMs - line.timeMs).toFloat() / (lineWindowMs * 0.82f)).coerceIn(0f, 1f)
+                    } else if (index < activeIndex) 1f else 0f
+                    val visibleChars = (line.text.length * revealProgress).toInt().coerceIn(0, line.text.length)
+                    val lyricText = buildAnnotatedString {
+                        withStyle(SpanStyle(color = NexaColors.TextPrimary)) {
+                            append(line.text.take(visibleChars))
+                        }
+                        withStyle(SpanStyle(color = NexaColors.TextSecondary.copy(alpha = if (active) 0.42f else 1f))) {
+                            append(line.text.drop(visibleChars))
+                        }
+                    }
                     Text(
-                        text = line.text.ifBlank { "♪" },
-                        color = if (active) NexaColors.TextPrimary else NexaColors.TextSecondary.copy(alpha = when (distance) { 1 -> 0.58f; 2 -> 0.38f; else -> 0.24f }),
+                        text = lyricText,
                         fontSize = if (active) 29.sp else 24.sp,
                         lineHeight = if (active) 37.sp else 32.sp,
                         fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
