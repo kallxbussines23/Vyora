@@ -13,6 +13,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -250,7 +253,11 @@ fun NowPlayingScreen(
                 }
             }
 
-            Crossfade(targetState = showLyricsSheet, label = "player_artwork_lyrics") { lyricsVisible ->
+            Crossfade(
+                targetState = showLyricsSheet,
+                animationSpec = tween(durationMillis = 620, easing = FastOutSlowInEasing),
+                label = "player_artwork_lyrics"
+            ) { lyricsVisible ->
                 if (lyricsVisible) {
                     LyricsInlineContent(
                         song = song,
@@ -271,16 +278,18 @@ fun NowPlayingScreen(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().animateContentSize(tween(520, easing = FastOutSlowInEasing)).padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                NexaArtwork(
-                    url = song.thumbnailUrl,
-                    contentDescription = song.title,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.size(54.dp)
-                )
-                Spacer(Modifier.width(12.dp))
+                if (showLyricsSheet) {
+                    NexaArtwork(
+                        url = song.thumbnailUrl,
+                        contentDescription = song.title,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.size(54.dp)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(song.title, style = MaterialTheme.typography.headlineSmall, color = NexaColors.TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
@@ -408,8 +417,8 @@ fun NowPlayingScreen(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { showLyricsSheet = true }) {
-                    Icon(Icons.Rounded.Lyrics, contentDescription = "Lirik", tint = NexaColors.TextSecondary, modifier = Modifier.size(26.dp))
+                IconButton(onClick = { showLyricsSheet = !showLyricsSheet }) {
+                    Icon(Icons.Rounded.Lyrics, contentDescription = if (showLyricsSheet) "Sembunyikan lirik" else "Tampilkan lirik", tint = if (showLyricsSheet) NexaColors.Primary else NexaColors.TextSecondary, modifier = Modifier.size(26.dp))
                 }
                 IconButton(onClick = { showQueueSheet = true }) {
                     Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Antrean", tint = NexaColors.TextSecondary, modifier = Modifier.size(26.dp))
