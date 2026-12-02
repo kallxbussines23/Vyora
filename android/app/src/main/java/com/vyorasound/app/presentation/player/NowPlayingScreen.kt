@@ -249,15 +249,23 @@ fun NowPlayingScreen(
                 }
             }
 
-            NexaArtwork(
-                url = song.thumbnailUrl,
-                contentDescription = song.title,
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 12.dp)
-                    .aspectRatio(1f)
-            )
+            if (showLyricsSheet) {
+                LyricsInlineContent(
+                    song = song,
+                    positionMs = playerState.positionMs,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                )
+            } else {
+                NexaArtwork(
+                    url = song.thumbnailUrl,
+                    contentDescription = song.title,
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 12.dp)
+                        .aspectRatio(1f)
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
@@ -553,15 +561,4 @@ fun NowPlayingScreen(
         }
     }
 
-    if (showLyricsSheet && song != null) {
-        LyricsBottomSheet(
-            song = song,
-            positionMs = playerState.positionMs,
-            playerState = playerState,
-            onTogglePlayPause = onTogglePlayPause,
-            onSkipNext = onSkipNext,
-            onSkipPrevious = onSkipPrevious,
-            onDismiss = { showLyricsSheet = false }
-        )
-    }
 }
