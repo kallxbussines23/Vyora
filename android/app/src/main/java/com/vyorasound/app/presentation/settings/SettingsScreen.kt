@@ -59,8 +59,8 @@ fun SettingsScreen(
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(17.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(
@@ -76,7 +76,7 @@ fun SettingsScreen(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SettingsSectionLabel("AKUN")
             SettingsRow(
                 icon = { Icon(Icons.Rounded.Person, null, tint = NexaColors.TextPrimary) },
@@ -299,8 +299,8 @@ private fun SettingsSectionLabel(label: String) {
 private fun SettingsRow(icon: @Composable () -> Unit, title: String, subtitle: String, onClick: () -> Unit) {
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        backgroundAlpha = 0.82f,
+        shape = RoundedCornerShape(17.dp),
+        backgroundAlpha = 0.42f,
         onClick = onClick
     ) {
         Row(
@@ -309,7 +309,7 @@ private fun SettingsRow(icon: @Composable () -> Unit, title: String, subtitle: S
         ) {
             Box(
                 modifier = Modifier.size(40.dp).clip(RoundedCornerShape(13.dp))
-                    .background(NexaColors.GlassStrong),
+                    .background(NexaColors.Glass.copy(alpha = 0.72f)),
                 contentAlignment = Alignment.Center
             ) { icon() }
             Spacer(Modifier.size(13.dp))
