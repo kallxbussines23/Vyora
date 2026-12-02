@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -249,28 +250,37 @@ fun NowPlayingScreen(
                 }
             }
 
-            if (showLyricsSheet) {
-                LyricsInlineContent(
-                    song = song,
-                    positionMs = playerState.positionMs,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
-                )
-            } else {
-                NexaArtwork(
-                    url = song.thumbnailUrl,
-                    contentDescription = song.title,
-                    shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 12.dp)
-                        .aspectRatio(1f)
-                )
+            Crossfade(targetState = showLyricsSheet, label = "player_artwork_lyrics") { lyricsVisible ->
+                if (lyricsVisible) {
+                    LyricsInlineContent(
+                        song = song,
+                        positionMs = playerState.positionMs,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                    )
+                } else {
+                    NexaArtwork(
+                        url = song.thumbnailUrl,
+                        contentDescription = song.title,
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 12.dp)
+                            .aspectRatio(1f)
+                    )
+                }
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                NexaArtwork(
+                    url = song.thumbnailUrl,
+                    contentDescription = song.title,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.size(54.dp)
+                )
+                Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(song.title, style = MaterialTheme.typography.headlineSmall, color = NexaColors.TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
@@ -296,7 +306,7 @@ fun NowPlayingScreen(
                         Icon(Icons.Rounded.MoreVert, contentDescription = "Opsi lainnya", tint = NexaColors.TextPrimary)
                     }
                     DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
-                        DropdownMenuItem(text = { Text("Lirik") }, leadingIcon = { Icon(Icons.Rounded.Lyrics, contentDescription = null) }, onClick = { showMoreMenu = false; showLyricsSheet = true })
+                        DropdownMenuItem(text = { Text(if (showLyricsSheet) "Sembunyikan lirik" else "Tampilkan lirik") }, leadingIcon = { Icon(Icons.Rounded.Lyrics, contentDescription = null) }, onClick = { showMoreMenu = false; showLyricsSheet = !showLyricsSheet })
                         DropdownMenuItem(text = { Text("Antrean lagu · " + playerState.queue.size) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null) }, onClick = { showMoreMenu = false; showQueueSheet = true })
                         DropdownMenuItem(text = { Text("Tambahkan ke playlist") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null) }, onClick = { showMoreMenu = false; onAddToPlaylist(song) })
                         DropdownMenuItem(text = { Text("Download") }, leadingIcon = { Icon(Icons.Rounded.Download, contentDescription = null) }, onClick = { showMoreMenu = false; onDownloadSong(song) })
