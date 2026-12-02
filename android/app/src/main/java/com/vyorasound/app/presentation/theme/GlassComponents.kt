@@ -133,14 +133,14 @@ fun GlassCard(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(1.5.dp)
+                .height(1.dp)
                 .align(Alignment.TopCenter)
                 .background(
                     Brush.horizontalGradient(
                         listOf(
                             Color.Transparent,
-                            Color.White.copy(alpha = 0.72f),
-                            NexaColors.Accent.copy(alpha = if (NexaColors.IsLiquidGlass) 0.12f else 0.56f),
+                            Color.White.copy(alpha = 0.22f),
+                            NexaColors.Accent.copy(alpha = if (NexaColors.IsLiquidGlass) 0.055f else 0.22f),
                             Color.Transparent
                         )
                     )
