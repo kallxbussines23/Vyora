@@ -282,7 +282,7 @@ class VyoraLockScreenAccessibilityService : AccessibilityService() {
         if (shouldShow && overlay?.parent == null) {
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
-                resources.displayMetrics.heightPixels - dp(112),
+                if (expanded) resources.displayMetrics.heightPixels - dp(112) else dp(190),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
