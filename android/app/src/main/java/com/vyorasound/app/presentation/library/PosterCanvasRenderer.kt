@@ -38,19 +38,19 @@ internal object PosterCanvasRenderer {
 
     fun render(source: Bitmap, songs: List<Song>, panX: Float, panY: Float, covers: Map<String, Bitmap?>,
         foreground: Bitmap?, posterRatio: Float, fitPhoto: Boolean, coverScale: Float,
-        frontSongIds: Set<String>): Bitmap {
+        frontSongIds: Set<String>, coverOffsets: Map<String, Pair<Float, Float>> = emptyMap()): Bitmap {
         val ratio = posterRatio.coerceIn(0.5625f, 1f)
         val width = 1080
         val height = (width / ratio).roundToInt()
         val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         draw(Canvas(output), width.toFloat(), height.toFloat(), source, songs, covers, foreground,
-            panX, panY, ratio, fitPhoto, coverScale, frontSongIds)
+            panX, panY, ratio, fitPhoto, coverScale, frontSongIds, coverOffsets)
         return output
     }
 
     fun draw(destination: Canvas, viewWidth: Float, viewHeight: Float, source: Bitmap?, songs: List<Song>,
         covers: Map<String, Bitmap?>, foreground: Bitmap?, panX: Float, panY: Float, posterRatio: Float,
-        fitPhoto: Boolean, coverScale: Float, frontSongIds: Set<String>) {
+        fitPhoto: Boolean, coverScale: Float, frontSongIds: Set<String>, coverOffsets: Map<String, Pair<Float, Float>> = emptyMap()) {
         if (viewWidth <= 0f || viewHeight <= 0f) return
         val ratio = posterRatio.coerceIn(0.5625f, 1f)
         val referenceHeight = DESIGN_WIDTH / ratio
@@ -76,14 +76,14 @@ internal object PosterCanvasRenderer {
         }
         destination.drawText("VYORA", 58f, 92f, brand)
 
-        drawCardLayer(destination, songs, covers, referenceHeight, coverScale, frontSongIds, false)
+        drawCardLayer(destination, songs, covers, referenceHeight, coverScale, frontSongIds, coverOffsets, false)
         if (foreground != null) {
             val foregroundRect = source?.let {
                 photoDestination(DESIGN_WIDTH, referenceHeight, it.width, it.height, fitPhoto, panX, panY)
             } ?: RectF(0f, 0f, DESIGN_WIDTH, referenceHeight)
             destination.drawBitmap(foreground, null, foregroundRect, bitmapPaint)
         }
-        drawCardLayer(destination, songs, covers, referenceHeight, coverScale, frontSongIds, true)
+        drawCardLayer(destination, songs, covers, referenceHeight, coverScale, frontSongIds, coverOffsets, true)
 
         destination.drawRect(0f, referenceHeight - 58f, DESIGN_WIDTH, referenceHeight,
             Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xD90A0B10.toInt() })
@@ -180,6 +180,7 @@ internal object PosterCanvasRenderer {
         posterHeight: Float,
         coverScale: Float,
         frontSongIds: Set<String>,
+        coverOffsets: Map<String, Pair<Float, Float>>,
         drawFront: Boolean
     ) {
         // Resolve slots before layer sorting so songs 3 and 4 keep their own positions.
@@ -187,6 +188,9 @@ internal object PosterCanvasRenderer {
         songs.take(4).forEachIndexed { index, song ->
             if ((song.id in frontSongIds) != drawFront) return@forEachIndexed
             val placement = slots.getOrNull(index) ?: return@forEachIndexed
+            coverOffsets[song.id]?.let { offset ->
+                placement.rect.offset(offset.first * DESIGN_WIDTH, offset.second * posterHeight)
+            }
             drawCard(canvas, placement, song, covers[song.id], coverScale)
         }
     }
