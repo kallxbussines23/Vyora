@@ -39,6 +39,9 @@ class DynamicIslandService : Service() {
     private var songId: String? = null
     private var accent = Color.rgb(132, 91, 220)
     private var selectedThemeId = "default"
+    private var skipPreviousAction: (() -> Unit)? = null
+    private var togglePlaybackAction: (() -> Unit)? = null
+    private var skipNextAction: (() -> Unit)? = null
     private var lyricsLines: List<Pair<Long, String>> = emptyList()
     private var currentLyrics = ""
     private var expanded = false
@@ -66,6 +69,9 @@ class DynamicIslandService : Service() {
             }
         }
         val controller = (application as VyoraApplication).container.playerController
+        skipPreviousAction = controller::skipToPrevious
+        togglePlaybackAction = controller::togglePlayPause
+        skipNextAction = controller::skipToNext
         serviceScope.launch {
             controller.uiState.collect { state ->
                 val song = state.currentSong
@@ -175,6 +181,26 @@ class DynamicIslandService : Service() {
             }
         )
         root.addView(details, LinearLayout.LayoutParams(0, dp(34), 1f))
+
+        val transport = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun transportButton(symbol: String, description: String, action: () -> Unit, size: Int) =
+            TextView(this).apply {
+                text = symbol
+                contentDescription = description
+                gravity = Gravity.CENTER
+                textSize = if (symbol == "Ⅱ" || symbol == "▶") 17f else 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(if (selectedThemeId == THEME_LIQUID_GLASS) 0xFF303A27.toInt() else Color.WHITE)
+                setOnClickListener { action() }
+            }.also { transport.addView(it, LinearLayout.LayoutParams(dp(size), dp(38))) }
+
+        transportButton("◀", "Lagu sebelumnya", { skipPreviousAction?.invoke() }, 30)
+        transportButton("Ⅱ", "Putar atau jeda", { togglePlaybackAction?.invoke() }, 34)
+        transportButton("▶", "Lagu berikutnya", { skipNextAction?.invoke() }, 30)
+        root.addView(transport, LinearLayout.LayoutParams(dp(94), dp(38)))
         root.setOnClickListener { setExpanded(!expanded) }
         setExpanded(false)
     }
@@ -195,14 +221,14 @@ class DynamicIslandService : Service() {
         }
         artist.visibility = if (expanded) View.VISIBLE else View.GONE
         lyric.visibility = if (expanded && lyricsLines.isNotEmpty()) View.VISIBLE else View.GONE
-        root.minimumHeight = if (expanded) dp(116) else dp(42)
+        root.minimumHeight = if (expanded) dp(116) else dp(50)
         root.requestLayout()
         visibilityButton.text = if (expanded) "◉" else "◎"
         visibilityButton.contentDescription = if (expanded) "Sembunyikan lirik dan perkecil island" else "Tampilkan lirik dan perbesar island"
 
         val params = island?.layoutParams as? WindowManager.LayoutParams
         if (params != null) {
-            params.width = (resources.displayMetrics.widthPixels * (if (expanded) 0.94f else 0.44f)).toInt()
+            params.width = (resources.displayMetrics.widthPixels * (if (expanded) 0.94f else 0.88f)).toInt()
             params.height = if (expanded) dp(116) else dp(42)
             runCatching {
                 island?.requestLayout()
@@ -237,7 +263,7 @@ class DynamicIslandService : Service() {
             WindowManager.LayoutParams.TYPE_PHONE
         }
         val params = WindowManager.LayoutParams(
-            (resources.displayMetrics.widthPixels * (if (expanded) 0.94f else 0.44f)).toInt(),
+            (resources.displayMetrics.widthPixels * (if (expanded) 0.94f else 0.88f)).toInt(),
             if (expanded) dp(116) else dp(42),
             type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
