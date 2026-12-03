@@ -7,7 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +51,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import com.vyorasound.app.presentation.theme.NexaColors
 
 enum class NexaTab(
@@ -148,6 +150,7 @@ fun FloatingGlassBottomBar(
         }
     } else {
         var isIndicatorDragging by remember { mutableStateOf(false) }
+        var dragPositionPx by remember { mutableStateOf<Float?>(null) }
         val shape = RoundedCornerShape(22.dp)
         val selectedIndex = NexaTab.entries.indexOfFirst { it.route == currentRoute }
         Box(
@@ -155,9 +158,9 @@ fun FloatingGlassBottomBar(
                 .shadow(if (NexaColors.IsLiquidGlass) 28.dp else 12.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.14f))
                 .clip(shape)
                 .background(Brush.verticalGradient(if (NexaColors.IsLiquidGlass) listOf(
-                    Color.White.copy(alpha = 0.38f),
-                    Color(0xFFEAF5F2).copy(alpha = 0.22f),
-                    Color(0xFFB8CFD0).copy(alpha = 0.30f)
+                    Color(0xFFFFFEF8).copy(alpha = 0.94f),
+                    Color(0xFFF4F8E8).copy(alpha = 0.91f),
+                    Color(0xFFE4ECD4).copy(alpha = 0.88f)
                 ) else listOf(
                     NexaColors.SurfaceHigh.copy(alpha = 0.98f),
                     NexaColors.SurfaceHigh.copy(alpha = 0.98f),
@@ -177,12 +180,24 @@ fun FloatingGlassBottomBar(
             BoxWithConstraints(
                 Modifier.fillMaxWidth().pointerInput(Unit) {
                     val segmentPx = size.width / NexaTab.entries.size.toFloat()
-                    detectDragGestures(
-                        onDragStart = { isIndicatorDragging = true },
-                        onDragEnd = { isIndicatorDragging = false },
-                        onDragCancel = { isIndicatorDragging = false }
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { start ->
+                            isIndicatorDragging = true
+                            dragPositionPx = start.x
+                            val index = (start.x / segmentPx).toInt().coerceIn(0, NexaTab.entries.lastIndex)
+                            onTabSelected(NexaTab.entries[index])
+                        },
+                        onDragEnd = {
+                            isIndicatorDragging = false
+                            dragPositionPx = null
+                        },
+                        onDragCancel = {
+                            isIndicatorDragging = false
+                            dragPositionPx = null
+                        }
                     ) { change, _ ->
                         change.consume()
+                        dragPositionPx = change.position.x
                         val index = (change.position.x / segmentPx).toInt().coerceIn(0, NexaTab.entries.lastIndex)
                         onTabSelected(NexaTab.entries[index])
                     }
@@ -190,7 +205,7 @@ fun FloatingGlassBottomBar(
             ) {
                 val itemWidth = maxWidth / NexaTab.entries.size
                 val indicatorWidth by animateDpAsState(
-                    targetValue = if (isIndicatorDragging) 76.dp else 58.dp,
+                    targetValue = if (isIndicatorDragging) 78.dp else 58.dp,
                     animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
                     label = "nav_glass_capsule_width"
                 )
@@ -204,8 +219,17 @@ fun FloatingGlassBottomBar(
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterStart)
-                            .offsetX(indicatorOffset)
-                            .size(width = indicatorWidth, height = 50.dp)
+                            .offset {
+                                val fingerX = dragPositionPx
+                                if (isIndicatorDragging && fingerX != null) {
+                                    val widthPx = indicatorWidth.toPx()
+                                    val maxX = (maxWidth.toPx() - widthPx).coerceAtLeast(0f)
+                                    IntOffset((fingerX - widthPx / 2f).coerceIn(0f, maxX).roundToInt(), 0)
+                                } else {
+                                    IntOffset(indicatorOffset.roundToPx(), 0)
+                                }
+                            }
+                            .size(width = indicatorWidth, height = 48.dp)
                             .shadow(26.dp, capsuleShape, ambientColor = Color.Black.copy(alpha = 0.14f), spotColor = Color.Black.copy(alpha = 0.17f))
                             .clip(capsuleShape)
                             .background(Brush.radialGradient(listOf(
