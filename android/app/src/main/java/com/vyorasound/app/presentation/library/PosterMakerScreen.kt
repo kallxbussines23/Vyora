@@ -425,10 +425,8 @@ fun PosterMakerScreen(
                                         } else if (!brushMode && selectedCoverId != null) {
                                             val id = selectedCoverId!!
                                             val current = coverOffsets[id] ?: (0f to 0f)
-                                            coverOffsets[id] = (
-                                                current.first + drag.x / size.width,
-                                                current.second + drag.y / size.height
-                                            )
+                                            coverOffsets[id] = (current.first + drag.x / size.width) to
+                                                (current.second + drag.y / size.height)
                                         } else if (!brushMode) {
                                             panX = (panX + drag.x / size.width * 2f).coerceIn(-1f, 1f)
                                             panY = (panY + drag.y / size.height * 2f).coerceIn(-1f, 1f)
