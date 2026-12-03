@@ -147,6 +147,7 @@ fun FloatingGlassBottomBar(
             }
         }
     } else {
+        var isIndicatorDragging by remember { mutableStateOf(false) }
         val shape = RoundedCornerShape(22.dp)
         val selectedIndex = NexaTab.entries.indexOfFirst { it.route == currentRoute }
         Box(
@@ -174,9 +175,13 @@ fun FloatingGlassBottomBar(
             contentAlignment = Alignment.Center
         ) {
             BoxWithConstraints(
-                Modifier.fillMaxWidth().pointerInput(currentRoute) {
+                Modifier.fillMaxWidth().pointerInput(Unit) {
                     val segmentPx = size.width / NexaTab.entries.size.toFloat()
-                    detectDragGestures { change, _ ->
+                    detectDragGestures(
+                        onDragStart = { isIndicatorDragging = true },
+                        onDragEnd = { isIndicatorDragging = false },
+                        onDragCancel = { isIndicatorDragging = false }
+                    ) { change, _ ->
                         change.consume()
                         val index = (change.position.x / segmentPx).toInt().coerceIn(0, NexaTab.entries.lastIndex)
                         onTabSelected(NexaTab.entries[index])
@@ -184,33 +189,38 @@ fun FloatingGlassBottomBar(
                 }
             ) {
                 val itemWidth = maxWidth / NexaTab.entries.size
+                val indicatorWidth by animateDpAsState(
+                    targetValue = if (isIndicatorDragging) 76.dp else 58.dp,
+                    animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+                    label = "nav_glass_capsule_width"
+                )
                 val indicatorOffset by animateDpAsState(
-                    targetValue = if (selectedIndex >= 0) itemWidth * selectedIndex + (itemWidth - 52.dp) / 2 else -itemWidth,
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-                    label = "nav_glass_orb_position"
+                    targetValue = if (selectedIndex >= 0) itemWidth * selectedIndex + (itemWidth - indicatorWidth) / 2 else -itemWidth,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessLow),
+                    label = "nav_glass_capsule_position"
                 )
                 if (selectedIndex >= 0 && NexaColors.IsLiquidGlass) {
+                    val capsuleShape = RoundedCornerShape(50)
                     Box(
                         modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(top = 3.dp)
+                            .align(Alignment.CenterStart)
                             .offsetX(indicatorOffset)
-                            .size(52.dp)
-                            .shadow(24.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.13f), spotColor = Color.Black.copy(alpha = 0.16f))
-                            .clip(CircleShape)
+                            .size(width = indicatorWidth, height = 50.dp)
+                            .shadow(26.dp, capsuleShape, ambientColor = Color.Black.copy(alpha = 0.14f), spotColor = Color.Black.copy(alpha = 0.17f))
+                            .clip(capsuleShape)
                             .background(Brush.radialGradient(listOf(
-                                Color.White.copy(alpha = 0.98f),
-                                Color(0xFFE9F6F3).copy(alpha = 0.78f),
-                                Color(0xFFABC9CA).copy(alpha = 0.62f)
+                                Color.White.copy(alpha = 0.99f),
+                                Color(0xFFF4F8E8).copy(alpha = 0.84f),
+                                Color(0xFFD5E2B5).copy(alpha = 0.68f)
                             )))
                             .border(1.dp, Brush.verticalGradient(listOf(
                                 Color.White.copy(alpha = 1.0f),
-                                Color.White.copy(alpha = 0.54f),
-                                Color(0xFF829FA2).copy(alpha = 0.62f)
-                            )), CircleShape)
+                                Color.White.copy(alpha = 0.62f),
+                                Color(0xFF9EAD7B).copy(alpha = 0.58f)
+                            )), capsuleShape)
                     ) {
-                        Box(Modifier.fillMaxWidth().height(13.dp).align(Alignment.TopCenter)
-                            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.78f), Color.Transparent))))
+                        Box(Modifier.fillMaxWidth().height(14.dp).align(Alignment.TopCenter)
+                            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.88f), Color.Transparent))))
                     }
                 } else if (selectedIndex >= 0) {
                     Box(
