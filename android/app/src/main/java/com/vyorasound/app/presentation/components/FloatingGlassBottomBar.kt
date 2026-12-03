@@ -74,7 +74,7 @@ fun FloatingGlassBottomBar(
     if (compact) {
         var menuExpanded by remember { mutableStateOf(false) }
         val tint by animateColorAsState(
-            targetValue = if (NexaColors.IsLiquidGlass) NexaColors.Accent else NexaColors.Primary,
+            targetValue = if (NexaColors.IsLiquidGlass) Color(0xFF40595D) else NexaColors.Primary,
             animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
             label = "active_nav_tint"
         )
@@ -82,14 +82,22 @@ fun FloatingGlassBottomBar(
         Box(
             modifier = modifier
                 .size(54.dp)
-                .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = 0.30f), spotColor = Color.Black.copy(alpha = 0.24f))
+                .shadow( if (NexaColors.IsLiquidGlass) 18.dp else 10.dp, shape, ambientColor = Color(0xFF78949A).copy(alpha = 0.14f), spotColor = Color(0xFF52666A).copy(alpha = 0.12f))
                 .clip(shape)
-                .background(Brush.verticalGradient(listOf(
+                .background(Brush.verticalGradient(if (NexaColors.IsLiquidGlass) listOf(
+                    Color.White.copy(alpha = 0.24f),
+                    Color(0xFFDDEBE8).copy(alpha = 0.13f),
+                    Color(0xFFB8CFD0).copy(alpha = 0.18f)
+                ) else listOf(
                     NexaColors.GlassStrong.copy(alpha = 0.92f),
                     NexaColors.SurfaceHigh.copy(alpha = 0.88f),
                     NexaColors.Surface.copy(alpha = 0.82f)
                 )))
-                .border(1.dp, Brush.verticalGradient(listOf(
+                .border(1.dp, Brush.verticalGradient(if (NexaColors.IsLiquidGlass) listOf(
+                    Color.White.copy(alpha = 0.88f),
+                    Color.White.copy(alpha = 0.24f),
+                    Color(0xFF91AAAC).copy(alpha = 0.42f)
+                ) else listOf(
                     NexaColors.GlassBorder.copy(alpha = 0.92f),
                     NexaColors.GlassBorderSubtle.copy(alpha = 0.48f)
                 )), shape)
@@ -109,7 +117,7 @@ fun FloatingGlassBottomBar(
             DropdownMenu(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
-                modifier = Modifier.background(NexaColors.SurfaceHigh)
+                modifier = Modifier.background(if (NexaColors.IsLiquidGlass) Color(0xFFE4ECEA).copy(alpha = 0.94f) else NexaColors.SurfaceHigh)
             ) {
                 NexaTab.entries.forEach { tab ->
                     val selected = tab == activeTab
@@ -140,14 +148,22 @@ fun FloatingGlassBottomBar(
         val selectedIndex = NexaTab.entries.indexOfFirst { it.route == currentRoute }
         Box(
             modifier = modifier.fillMaxWidth().height(66.dp)
-                .shadow(9.dp, shape, ambientColor = Color.Black.copy(alpha = 0.34f), spotColor = Color.Black.copy(alpha = 0.24f))
+                .shadow(if (NexaColors.IsLiquidGlass) 20.dp else 9.dp, shape, ambientColor = Color(0xFF78949A).copy(alpha = 0.14f), spotColor = Color(0xFF52666A).copy(alpha = 0.12f))
                 .clip(shape)
-                .background(Brush.verticalGradient(listOf(
+                .background(Brush.verticalGradient(if (NexaColors.IsLiquidGlass) listOf(
+                    Color.White.copy(alpha = 0.25f),
+                    Color(0xFFDDEBE8).copy(alpha = 0.14f),
+                    Color(0xFFB8CFD0).copy(alpha = 0.19f)
+                ) else listOf(
                     NexaColors.GlassStrong.copy(alpha = 0.94f),
                     NexaColors.SurfaceHigh.copy(alpha = 0.90f),
                     NexaColors.Surface.copy(alpha = 0.84f)
                 )))
-                .border(1.dp, Brush.verticalGradient(listOf(
+                .border(1.dp, Brush.verticalGradient(if (NexaColors.IsLiquidGlass) listOf(
+                    Color.White.copy(alpha = 0.90f),
+                    Color.White.copy(alpha = 0.25f),
+                    Color(0xFF91AAAC).copy(alpha = 0.42f)
+                ) else listOf(
                     NexaColors.GlassBorder.copy(alpha = 0.92f),
                     NexaColors.GlassBorderSubtle.copy(alpha = 0.48f)
                 )), shape)
@@ -166,7 +182,7 @@ fun FloatingGlassBottomBar(
                         modifier = Modifier.padding(bottom = 2.dp)
                             .size(width = 24.dp, height = 3.dp)
                             .clip(RoundedCornerShape(2.dp))
-                            .background(if (NexaColors.IsLiquidGlass) NexaColors.Accent else NexaColors.Primary)
+                            .background(if (NexaColors.IsLiquidGlass) Color(0xFF789094) else NexaColors.Primary)
                             .align(Alignment.BottomStart)
                             .offsetX(indicatorOffset)
                     )
@@ -179,7 +195,7 @@ fun FloatingGlassBottomBar(
                     NexaTab.entries.forEach { tab ->
                         val selected = currentRoute == tab.route
                         val tint by animateColorAsState(
-                            targetValue = if (selected) (if (NexaColors.IsLiquidGlass) NexaColors.Accent else NexaColors.Primary) else (if (NexaColors.IsLiquidGlass) NexaColors.TextPrimary else NexaColors.TextSecondary),
+                            targetValue = if (selected) (if (NexaColors.IsLiquidGlass) Color(0xFF40595D) else NexaColors.Primary) else (if (NexaColors.IsLiquidGlass) NexaColors.TextPrimary else NexaColors.TextSecondary),
                             animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                             label = "nav_tint_${tab.route}"
                         )
