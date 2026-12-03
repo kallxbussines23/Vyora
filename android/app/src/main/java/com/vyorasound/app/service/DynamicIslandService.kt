@@ -16,6 +16,7 @@ import android.widget.TextView
 import com.vyorasound.app.VyoraApplication
 import com.vyorasound.app.domain.model.Song
 import com.vyorasound.app.network.LyricsRepository
+import com.vyorasound.app.presentation.theme.THEME_LIQUID_GLASS
 import androidx.palette.graphics.Palette
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +38,7 @@ class DynamicIslandService : Service() {
     private var island: LinearLayout? = null
     private var songId: String? = null
     private var accent = Color.rgb(132, 91, 220)
+    private var selectedThemeId = "default"
     private var lyricsLines: List<Pair<Long, String>> = emptyList()
     private var currentLyrics = ""
     private var expanded = false
@@ -51,6 +53,18 @@ class DynamicIslandService : Service() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         buildIsland()
+        serviceScope.launch {
+            (application as VyoraApplication).container.dataStore.selectedThemeFlow.collect { theme ->
+                selectedThemeId = theme
+                root.background = islandBackground()
+                val foreground = if (theme == THEME_LIQUID_GLASS) Color.rgb(48, 58, 39) else Color.WHITE
+                val secondary = if (theme == THEME_LIQUID_GLASS) Color.rgb(92, 105, 75) else Color.rgb(200, 192, 213)
+                title.setTextColor(foreground)
+                artist.setTextColor(secondary)
+                lyric.setTextColor(foreground)
+                visibilityButton.setTextColor(foreground)
+            }
+        }
         val controller = (application as VyoraApplication).container.playerController
         serviceScope.launch {
             controller.uiState.collect { state ->
@@ -197,12 +211,22 @@ class DynamicIslandService : Service() {
         }
     }
 
-    private fun islandBackground() = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR,
-        intArrayOf(darken(accent, 0.58f), Color.rgb(10, 9, 14), Color.rgb(6, 6, 9))
-    ).apply {
-        cornerRadius = dp(25).toFloat()
-        setStroke(dp(1), 0x66FFFFFF)
+    private fun islandBackground() = if (selectedThemeId == THEME_LIQUID_GLASS) {
+        GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xFFF8FBEF.toInt(), 0xFFE2EBD5.toInt(), 0xFFD1DFC0.toInt())
+        ).apply {
+            cornerRadius = dp(25).toFloat()
+            setStroke(dp(1), 0xCCFFFFFF.toInt())
+        }
+    } else {
+        GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(darken(accent, 0.58f), Color.rgb(10, 9, 14), Color.rgb(6, 6, 9))
+        ).apply {
+            cornerRadius = dp(25).toFloat()
+            setStroke(dp(1), 0x66FFFFFF)
+        }
     }
 
     private fun showIsland() {
