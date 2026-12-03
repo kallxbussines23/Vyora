@@ -203,6 +203,27 @@ private fun formatPosterTransferSpeed(bytesPerSecond: Long): String {
     return value + " MB/s"
 }
 
+private fun findPosterSubjectCenterX(mask: Bitmap?): Float? {
+    if (mask == null || mask.isRecycled || mask.width <= 0 || mask.height <= 0) return null
+    val step = maxOf(1, maxOf(mask.width, mask.height) / 180)
+    var weightedX = 0.0
+    var totalWeight = 0.0
+    var y = 0
+    while (y < mask.height) {
+        var x = 0
+        while (x < mask.width) {
+            val alpha = (mask.getPixel(x, y) ushr 24) and 0xFF
+            if (alpha > 28) {
+                weightedX += (x.toDouble() / mask.width) * alpha
+                totalWeight += alpha
+            }
+            x += step
+        }
+        y += step
+    }
+    return if (totalWeight > 0.0) (weightedX / totalWeight).toFloat().coerceIn(0f, 1f) else null
+}
+
 @Composable
 fun PosterMakerScreen(
     playlists: List<Playlist>,
@@ -851,10 +872,20 @@ fun PosterMakerScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Button(
-                            onClick = { coverOffsets.clear(); selectedCoverId = null },
+                            onClick = {
+                                coverOffsets.clear()
+                                val subjectCenterX = findPosterSubjectCenterX(foreground)
+                                if (subjectCenterX != null) {
+                                    val horizontalShift = if (subjectCenterX < 0.5f) 0.10f else -0.10f
+                                    selectedSongs.forEachIndexed { index, song ->
+                                        coverOffsets[song.id] = horizontalShift to (if (index % 2 == 0) -0.025f else 0.025f)
+                                    }
+                                }
+                                selectedCoverId = null
+                            },
                             colors = ButtonDefaults.buttonColors(containerColor = NexaColors.SurfaceHigh, contentColor = NexaColors.TextPrimary),
                             modifier = Modifier.weight(1f)
-                        ) { Text("Posisi otomatis") }
+                        ) { Text("Sesuaikan objek") }
                         Button(
                             onClick = { coverScale = 1f },
                             colors = ButtonDefaults.buttonColors(containerColor = NexaColors.SurfaceHigh, contentColor = NexaColors.TextPrimary),
