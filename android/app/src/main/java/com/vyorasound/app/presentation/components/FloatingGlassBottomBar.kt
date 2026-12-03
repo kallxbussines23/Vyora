@@ -7,6 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.vyorasound.app.presentation.theme.NexaColors
 
@@ -170,19 +173,51 @@ fun FloatingGlassBottomBar(
                 .padding(horizontal = 5.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
+            BoxWithConstraints(
+                Modifier.fillMaxWidth().pointerInput(currentRoute, maxWidth) {
+                    val segmentPx = size.width / NexaTab.entries.size.toFloat()
+                    detectDragGestures { change, _ ->
+                        change.consume()
+                        val index = (change.position.x / segmentPx).toInt().coerceIn(0, NexaTab.entries.lastIndex)
+                        onTabSelected(NexaTab.entries[index])
+                    }
+                }
+            ) {
                 val itemWidth = maxWidth / NexaTab.entries.size
                 val indicatorOffset by animateDpAsState(
-                    targetValue = if (selectedIndex >= 0) itemWidth * selectedIndex + (itemWidth - 24.dp) / 2 else -itemWidth,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
-                    label = "nav_indicator_position"
+                    targetValue = if (selectedIndex >= 0) itemWidth * selectedIndex + (itemWidth - 42.dp) / 2 else -itemWidth,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+                    label = "nav_glass_orb_position"
                 )
-                if (selectedIndex >= 0) {
+                if (selectedIndex >= 0 && NexaColors.IsLiquidGlass) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(top = 3.dp)
+                            .offsetX(indicatorOffset)
+                            .size(42.dp)
+                            .shadow(18.dp, CircleShape, ambientColor = Color(0xFF78949A).copy(alpha = 0.22f), spotColor = Color(0xFF52666A).copy(alpha = 0.18f))
+                            .clip(CircleShape)
+                            .background(Brush.radialGradient(listOf(
+                                Color.White.copy(alpha = 0.92f),
+                                Color(0xFFE9F6F3).copy(alpha = 0.64f),
+                                Color(0xFFB8D2D3).copy(alpha = 0.50f)
+                            )))
+                            .border(1.dp, Brush.verticalGradient(listOf(
+                                Color.White.copy(alpha = 0.98f),
+                                Color.White.copy(alpha = 0.40f),
+                                Color(0xFF8FA9AC).copy(alpha = 0.54f)
+                            )), CircleShape)
+                    ) {
+                        Box(Modifier.fillMaxWidth().height(13.dp).align(Alignment.TopCenter)
+                            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.78f), Color.Transparent))))
+                    }
+                } else if (selectedIndex >= 0) {
                     Box(
                         modifier = Modifier.padding(bottom = 2.dp)
                             .size(width = 24.dp, height = 3.dp)
                             .clip(RoundedCornerShape(2.dp))
-                            .background(if (NexaColors.IsLiquidGlass) Color(0xFF789094) else NexaColors.Primary)
+                            .background(NexaColors.Primary)
                             .align(Alignment.BottomStart)
                             .offsetX(indicatorOffset)
                     )
