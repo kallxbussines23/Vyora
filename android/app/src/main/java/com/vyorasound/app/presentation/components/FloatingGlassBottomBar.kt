@@ -85,7 +85,7 @@ fun FloatingGlassBottomBar(
         Box(
             modifier = modifier
                 .size(54.dp)
-                .shadow( if (NexaColors.IsLiquidGlass) 18.dp else 10.dp, shape, ambientColor = Color(0xFF78949A).copy(alpha = 0.14f), spotColor = Color(0xFF52666A).copy(alpha = 0.12f))
+                .shadow(if (NexaColors.IsLiquidGlass) 24.dp else 12.dp, shape, ambientColor = Color.Black.copy(alpha = 0.09f), spotColor = Color.Black.copy(alpha = 0.13f))
                 .clip(shape)
                 .background(Brush.verticalGradient(if (NexaColors.IsLiquidGlass) listOf(
                     Color.White.copy(alpha = 0.24f),
@@ -150,13 +150,13 @@ fun FloatingGlassBottomBar(
         val shape = RoundedCornerShape(22.dp)
         val selectedIndex = NexaTab.entries.indexOfFirst { it.route == currentRoute }
         Box(
-            modifier = modifier.fillMaxWidth().height(66.dp)
-                .shadow(if (NexaColors.IsLiquidGlass) 20.dp else 9.dp, shape, ambientColor = Color(0xFF78949A).copy(alpha = 0.14f), spotColor = Color(0xFF52666A).copy(alpha = 0.12f))
+            modifier = modifier.fillMaxWidth().height(70.dp)
+                .shadow(if (NexaColors.IsLiquidGlass) 28.dp else 12.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.14f))
                 .clip(shape)
                 .background(Brush.verticalGradient(if (NexaColors.IsLiquidGlass) listOf(
-                    Color.White.copy(alpha = 0.25f),
-                    Color(0xFFDDEBE8).copy(alpha = 0.14f),
-                    Color(0xFFB8CFD0).copy(alpha = 0.19f)
+                    Color.White.copy(alpha = 0.38f),
+                    Color(0xFFEAF5F2).copy(alpha = 0.22f),
+                    Color(0xFFB8CFD0).copy(alpha = 0.30f)
                 ) else listOf(
                     NexaColors.SurfaceHigh.copy(alpha = 0.98f),
                     NexaColors.SurfaceHigh.copy(alpha = 0.98f),
@@ -185,7 +185,7 @@ fun FloatingGlassBottomBar(
             ) {
                 val itemWidth = maxWidth / NexaTab.entries.size
                 val indicatorOffset by animateDpAsState(
-                    targetValue = if (selectedIndex >= 0) itemWidth * selectedIndex + (itemWidth - 42.dp) / 2 else -itemWidth,
+                    targetValue = if (selectedIndex >= 0) itemWidth * selectedIndex + (itemWidth - 52.dp) / 2 else -itemWidth,
                     animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
                     label = "nav_glass_orb_position"
                 )
@@ -195,18 +195,18 @@ fun FloatingGlassBottomBar(
                             .align(Alignment.TopStart)
                             .padding(top = 3.dp)
                             .offsetX(indicatorOffset)
-                            .size(42.dp)
-                            .shadow(18.dp, CircleShape, ambientColor = Color(0xFF78949A).copy(alpha = 0.22f), spotColor = Color(0xFF52666A).copy(alpha = 0.18f))
+                            .size(52.dp)
+                            .shadow(24.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.13f), spotColor = Color.Black.copy(alpha = 0.16f))
                             .clip(CircleShape)
                             .background(Brush.radialGradient(listOf(
-                                Color.White.copy(alpha = 0.92f),
-                                Color(0xFFE9F6F3).copy(alpha = 0.64f),
-                                Color(0xFFB8D2D3).copy(alpha = 0.50f)
+                                Color.White.copy(alpha = 0.98f),
+                                Color(0xFFE9F6F3).copy(alpha = 0.78f),
+                                Color(0xFFABC9CA).copy(alpha = 0.62f)
                             )))
                             .border(1.dp, Brush.verticalGradient(listOf(
-                                Color.White.copy(alpha = 0.98f),
-                                Color.White.copy(alpha = 0.40f),
-                                Color(0xFF8FA9AC).copy(alpha = 0.54f)
+                                Color.White.copy(alpha = 1.0f),
+                                Color.White.copy(alpha = 0.54f),
+                                Color(0xFF829FA2).copy(alpha = 0.62f)
                             )), CircleShape)
                     ) {
                         Box(Modifier.fillMaxWidth().height(13.dp).align(Alignment.TopCenter)
@@ -235,7 +235,7 @@ fun FloatingGlassBottomBar(
                             label = "nav_tint_${tab.route}"
                         )
                         Column(
-                            modifier = Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(15.dp))
+                            modifier = Modifier.weight(1f).height(62.dp).clip(RoundedCornerShape(15.dp))
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null
