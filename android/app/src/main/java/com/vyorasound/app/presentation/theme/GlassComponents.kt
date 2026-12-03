@@ -60,8 +60,8 @@ fun NexaAmbientBackground(
             )
     ) {
         // Neutral daylight refractions; the backdrop stays softly tinted, never a flat white or black slab.
-        val ambientTop = if (NexaColors.IsLiquidGlass) Color(0xFFDDEBE8).copy(alpha = 0.34f) else NexaColors.Primary.copy(alpha = 0.20f)
-        val ambientBottom = if (NexaColors.IsLiquidGlass) Color(0xFFC9D9E5).copy(alpha = 0.30f) else NexaColors.Accent.copy(alpha = 0.16f)
+        val ambientTop = if (NexaColors.IsLiquidGlass) Color(0xFFDDEBE8).copy(alpha = 0.25f) else NexaColors.Primary.copy(alpha = 0.20f)
+        val ambientBottom = if (NexaColors.IsLiquidGlass) Color(0xFFC9D9E5).copy(alpha = 0.22f) else NexaColors.Accent.copy(alpha = 0.16f)
         Box(
             Modifier
                 .align(Alignment.TopEnd)
@@ -100,7 +100,7 @@ fun GlassCard(
     val alpha = backgroundAlpha.coerceIn(if (NexaColors.IsLiquidGlass) 0.06f else 0.48f, 1f)
     val baseModifier = modifier
         .shadow(
-            elevation = if (NexaColors.IsLiquidGlass) 20.dp else 13.dp,
+            elevation = if (NexaColors.IsLiquidGlass) 26.dp else 13.dp,
             shape = shape,
             ambientColor = if (NexaColors.IsLiquidGlass) Color(0xFF78949A).copy(alpha = 0.16f) else NexaColors.Accent.copy(alpha = 0.16f),
             spotColor = Color(0xFF52666A).copy(alpha = if (NexaColors.IsLiquidGlass) 0.13f else 0.22f)
@@ -109,9 +109,9 @@ fun GlassCard(
         .background(
             Brush.verticalGradient(
                 if (NexaColors.IsLiquidGlass) listOf(
-                    Color.White.copy(alpha = 0.24f * alpha.coerceAtLeast(0.42f)),
-                    Color(0xFFEAF5F2).copy(alpha = 0.10f * alpha.coerceAtLeast(0.42f)),
-                    Color(0xFFD8E5E7).copy(alpha = 0.17f * alpha.coerceAtLeast(0.42f))
+                    Color.White.copy(alpha = 0.46f * alpha.coerceAtLeast(0.58f)),
+                    Color(0xFFF7FCFB).copy(alpha = 0.24f * alpha.coerceAtLeast(0.58f)),
+                    Color(0xFFC9DCDD).copy(alpha = 0.30f * alpha.coerceAtLeast(0.58f))
                 ) else listOf(
                     NexaColors.GlassStrong.copy(alpha = NexaColors.GlassStrong.alpha * alpha),
                     NexaColors.Surface.copy(alpha = NexaColors.Surface.alpha * alpha),
@@ -147,8 +147,8 @@ fun GlassCard(
                     Brush.horizontalGradient(
                         listOf(
                             Color.Transparent,
-                            Color.White.copy(alpha = 0.22f),
-                            Color(0xFFB8D0D0).copy(alpha = if (NexaColors.IsLiquidGlass) 0.12f else 0.22f),
+                            Color.White.copy(alpha = if (NexaColors.IsLiquidGlass) 0.72f else 0.22f),
+                            Color(0xFFB8D0D0).copy(alpha = if (NexaColors.IsLiquidGlass) 0.22f else 0.22f),
                             Color.Transparent
                         )
                     )
