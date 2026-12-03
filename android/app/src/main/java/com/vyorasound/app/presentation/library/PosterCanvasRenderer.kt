@@ -246,7 +246,7 @@ internal object PosterCanvasRenderer {
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(
                     rect.left, rect.top, rect.right, rect.bottom,
-                    intArrayOf(0xF04C5361.toInt(), 0xE51B202B.toInt(), 0xF0232832.toInt()),
+                    intArrayOf(0xE8AEB8C4.toInt(), 0xD36D7888.toInt(), 0xE3A2ADBA.toInt()),
                     floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP
                 )
             }
@@ -256,7 +256,7 @@ internal object PosterCanvasRenderer {
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(
                     rect.left, rect.top, rect.right, rect.top + 145f,
-                    intArrayOf(0x65FFFFFF, 0x10FFFFFF, 0x00FFFFFF),
+                    intArrayOf(0xA8FFFFFF.toInt(), 0x36FFFFFF, 0x08FFFFFF),
                     null, Shader.TileMode.CLAMP
                 )
             }
@@ -386,7 +386,7 @@ internal object PosterCanvasRenderer {
         canvas.drawRoundRect(
             rect, 31f, 31f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x6FFFFFFF
+                color = 0xBFFFFFFF.toInt()
                 style = Paint.Style.STROKE
                 strokeWidth = 1.8f
             }
