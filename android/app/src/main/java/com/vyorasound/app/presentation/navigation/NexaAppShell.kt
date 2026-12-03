@@ -267,31 +267,43 @@ fun NexaAppShell(container: AppContainer) {
                 startDestination = NexaTab.HOME.route,
                 modifier = Modifier.fillMaxSize(),
                 enterTransition = {
-                    fadeIn(animationSpec = tween(190, easing = FastOutSlowInEasing)) +
+                    val fromIndex = NexaTab.entries.indexOfFirst { it.route == initialState.destination.route }
+                    val toIndex = NexaTab.entries.indexOfFirst { it.route == targetState.destination.route }
+                    val direction = if (fromIndex >= 0 && toIndex >= 0 && toIndex < fromIndex) -1 else 1
+                    fadeIn(animationSpec = tween(280, easing = FastOutSlowInEasing)) +
                         slideInHorizontally(
-                            initialOffsetX = { fullWidth -> fullWidth / 28 },
-                            animationSpec = tween(220, easing = FastOutSlowInEasing)
+                            initialOffsetX = { fullWidth -> fullWidth * direction / 5 },
+                            animationSpec = tween(320, easing = FastOutSlowInEasing)
                         )
                 },
                 exitTransition = {
-                    fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing)) +
+                    val fromIndex = NexaTab.entries.indexOfFirst { it.route == initialState.destination.route }
+                    val toIndex = NexaTab.entries.indexOfFirst { it.route == targetState.destination.route }
+                    val direction = if (fromIndex >= 0 && toIndex >= 0 && toIndex < fromIndex) -1 else 1
+                    fadeOut(animationSpec = tween(230, easing = FastOutSlowInEasing)) +
                         slideOutHorizontally(
-                            targetOffsetX = { fullWidth -> -fullWidth / 36 },
-                            animationSpec = tween(170, easing = FastOutSlowInEasing)
+                            targetOffsetX = { fullWidth -> -fullWidth * direction / 7 },
+                            animationSpec = tween(270, easing = FastOutSlowInEasing)
                         )
                 },
                 popEnterTransition = {
-                    fadeIn(animationSpec = tween(190, easing = FastOutSlowInEasing)) +
+                    val fromIndex = NexaTab.entries.indexOfFirst { it.route == initialState.destination.route }
+                    val toIndex = NexaTab.entries.indexOfFirst { it.route == targetState.destination.route }
+                    val direction = if (fromIndex >= 0 && toIndex >= 0 && toIndex < fromIndex) -1 else 1
+                    fadeIn(animationSpec = tween(280, easing = FastOutSlowInEasing)) +
                         slideInHorizontally(
-                            initialOffsetX = { fullWidth -> -fullWidth / 28 },
-                            animationSpec = tween(220, easing = FastOutSlowInEasing)
+                            initialOffsetX = { fullWidth -> fullWidth * direction / 5 },
+                            animationSpec = tween(320, easing = FastOutSlowInEasing)
                         )
                 },
                 popExitTransition = {
-                    fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing)) +
+                    val fromIndex = NexaTab.entries.indexOfFirst { it.route == initialState.destination.route }
+                    val toIndex = NexaTab.entries.indexOfFirst { it.route == targetState.destination.route }
+                    val direction = if (fromIndex >= 0 && toIndex >= 0 && toIndex < fromIndex) -1 else 1
+                    fadeOut(animationSpec = tween(230, easing = FastOutSlowInEasing)) +
                         slideOutHorizontally(
-                            targetOffsetX = { fullWidth -> fullWidth / 36 },
-                            animationSpec = tween(170, easing = FastOutSlowInEasing)
+                            targetOffsetX = { fullWidth -> -fullWidth * direction / 7 },
+                            animationSpec = tween(270, easing = FastOutSlowInEasing)
                         )
                 }
             ) {
