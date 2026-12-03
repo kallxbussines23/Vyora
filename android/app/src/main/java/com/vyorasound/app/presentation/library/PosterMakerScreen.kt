@@ -856,16 +856,33 @@ fun PosterMakerScreen(
                 if (photo != null) {
                     Text("Atur posisi cover", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                     Text("Pilih cover, lalu seret langsung di pratinjau untuk memindahkannya.", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         selectedSongs.forEach { song ->
-                            Button(
-                                onClick = { selectedCoverId = if (selectedCoverId == song.id) null else song.id },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (selectedCoverId == song.id) NexaColors.Primary else NexaColors.SurfaceHigh,
-                                    contentColor = if (selectedCoverId == song.id) NexaColors.OnPrimary else NexaColors.TextPrimary
-                                ),
-                                modifier = Modifier.weight(1f)
-                            ) { Text(song.title.take(8), maxLines = 1) }
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.clickable {
+                                    selectedCoverId = if (selectedCoverId == song.id) null else song.id
+                                }
+                            ) {
+                                NexaArtwork(
+                                    song.thumbnailUrl,
+                                    song.title,
+                                    Modifier.size(48.dp).clip(RoundedCornerShape(11.dp))
+                                        .border(
+                                            if (selectedCoverId == song.id) 2.dp else 1.dp,
+                                            if (selectedCoverId == song.id) NexaColors.Primary else NexaColors.GlassBorderSubtle,
+                                            RoundedCornerShape(11.dp)
+                                        ),
+                                    RoundedCornerShape(11.dp)
+                                )
+                                Text(
+                                    song.title.take(9),
+                                    color = if (selectedCoverId == song.id) NexaColors.Primary else NexaColors.TextSecondary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
