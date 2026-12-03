@@ -9,4 +9,5 @@
     <string name="up_next">Berikutnya</string>
     <string name="queue">Antrean</string>
     <string name="retry">Coba Lagi</string>
+    <string name="vyora_lock_screen_accessibility_description">Menampilkan player musik dan lirik Vyora pada layar kunci. Tidak membaca isi aplikasi lain dan tidak mengubah keamanan layar kunci.</string>
 </resources>
