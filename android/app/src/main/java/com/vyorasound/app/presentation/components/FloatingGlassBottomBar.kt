@@ -174,7 +174,7 @@ fun FloatingGlassBottomBar(
             contentAlignment = Alignment.Center
         ) {
             BoxWithConstraints(
-                Modifier.fillMaxWidth().pointerInput(currentRoute, maxWidth) {
+                Modifier.fillMaxWidth().pointerInput(currentRoute) {
                     val segmentPx = size.width / NexaTab.entries.size.toFloat()
                     detectDragGestures { change, _ ->
                         change.consume()
