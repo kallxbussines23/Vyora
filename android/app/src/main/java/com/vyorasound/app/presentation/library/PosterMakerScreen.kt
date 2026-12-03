@@ -964,9 +964,9 @@ private fun Modifier.posterGlassSurface(
         .shadow(18.dp, shape, ambientColor = Color(0xFF78949A).copy(alpha = 0.17f), spotColor = Color(0xFF52666A).copy(alpha = 0.14f))
         .clip(shape)
         .background(Brush.verticalGradient(listOf(
-            Color.White.copy(alpha = if (selected) 0.76f else 0.68f),
-            Color(0xFFF4FBF9).copy(alpha = if (selected) 0.60f else 0.48f),
-            Color(0xFFC9DEDE).copy(alpha = 0.44f)
+            Color(0xFFFFFEF8).copy(alpha = if (selected) 0.97f else 0.94f),
+            Color(0xFFF3F7E8).copy(alpha = if (selected) 0.95f else 0.92f),
+            Color(0xFFE4ECD5).copy(alpha = 0.90f)
         )))
         .border(1.dp, Brush.verticalGradient(listOf(
             Color.White.copy(alpha = 0.98f),
