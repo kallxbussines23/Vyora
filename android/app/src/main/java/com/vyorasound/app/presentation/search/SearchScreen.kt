@@ -111,6 +111,7 @@ fun SearchScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             GlassCard(
+                modifier = Modifier.fillMaxWidth().height(58.dp),
                 shape = RoundedCornerShape(18.dp),
                 backgroundAlpha = 1f
             ) {
@@ -164,6 +165,7 @@ fun SearchScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(58.dp)
                         .testTag("search_input")
                 )
             }
