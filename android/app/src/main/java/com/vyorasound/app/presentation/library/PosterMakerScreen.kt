@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,6 +60,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.graphicsLayer
@@ -312,7 +317,7 @@ fun PosterMakerScreen(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF08090D))
+        modifier = Modifier.fillMaxSize().background(if (NexaColors.IsLiquidGlass) Color(0xFFFCFDFD) else Color(0xFF08090D))
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -337,8 +342,7 @@ fun PosterMakerScreen(
                 Text("1. Foto utama", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 Box(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                        .background(NexaColors.SurfaceHigh)
+                    modifier = Modifier.fillMaxWidth().posterGlassSurface(RoundedCornerShape(16.dp))
                         .padding(14.dp)
                 ) {
                     if (isLoadingPhoto) {
@@ -447,8 +451,7 @@ fun PosterMakerScreen(
                 modelDownloadProgress?.let { progress ->
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(NexaColors.SurfaceHigh)
+                            .posterGlassSurface(RoundedCornerShape(14.dp))
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
@@ -497,8 +500,7 @@ fun PosterMakerScreen(
 
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                        .background(NexaColors.SurfaceHigh)
+                    modifier = Modifier.fillMaxWidth().posterGlassSurface(RoundedCornerShape(14.dp))
                         .clickable { showAiModels = !showAiModels }
                         .padding(horizontal = 14.dp, vertical = 13.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -616,8 +618,7 @@ fun PosterMakerScreen(
             items(playlists, key = { "poster_playlist_${it.id}" }) { playlist ->
                 val active = selectedPlaylist?.id == playlist.id
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                        .background(if (active) NexaColors.Primary.copy(alpha = 0.16f) else NexaColors.SurfaceHigh)
+                    modifier = Modifier.fillMaxWidth().posterGlassSurface(RoundedCornerShape(14.dp), selected = active)
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -689,8 +690,7 @@ fun PosterMakerScreen(
                     Text("Atur tiap kartu tampil di belakang atau di depan objek utama.", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                     selectedSongs.forEach { song ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                .background(NexaColors.SurfaceHigh).padding(horizontal = 10.dp, vertical = 7.dp),
+                            modifier = Modifier.fillMaxWidth().posterGlassSurface(RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             NexaArtwork(
@@ -949,4 +949,28 @@ private fun downloadPosterCover(url: String): Bitmap? {
         val connection = java.net.URL(url).openConnection().apply { connectTimeout = 8000; readTimeout = 8000 }
         connection.getInputStream().use { BitmapFactory.decodeStream(it) }
     } catch (_: Exception) { null }
+}
+
+
+@androidx.compose.runtime.Stable
+private fun Modifier.posterGlassSurface(
+    shape: Shape,
+    selected: Boolean = false
+): Modifier {
+    if (!NexaColors.IsLiquidGlass) {
+        return this.clip(shape).background(if (selected) NexaColors.Primary.copy(alpha = 0.16f) else NexaColors.SurfaceHigh)
+    }
+    return this
+        .shadow(18.dp, shape, ambientColor = Color(0xFF78949A).copy(alpha = 0.17f), spotColor = Color(0xFF52666A).copy(alpha = 0.14f))
+        .clip(shape)
+        .background(Brush.verticalGradient(listOf(
+            Color.White.copy(alpha = if (selected) 0.76f else 0.68f),
+            Color(0xFFF4FBF9).copy(alpha = if (selected) 0.60f else 0.48f),
+            Color(0xFFC9DEDE).copy(alpha = 0.44f)
+        )))
+        .border(1.dp, Brush.verticalGradient(listOf(
+            Color.White.copy(alpha = 0.98f),
+            Color.White.copy(alpha = 0.52f),
+            Color(0xFF8FA9AC).copy(alpha = 0.48f)
+        )), shape)
 }
