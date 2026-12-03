@@ -628,13 +628,15 @@ fun LibraryScreen(
                 onClick = { showArchive = true },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .height(82.dp)
+                    .padding(horizontal = 20.dp, vertical = 6.dp)
                     .testTag("library_archive_entry")
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 18.dp),
+                        .height(70.dp)
+                        .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
