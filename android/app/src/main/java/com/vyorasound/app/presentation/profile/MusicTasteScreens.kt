@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -290,7 +291,7 @@ fun ProfileScreen(
             }
 
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(NexaColors.Surface)
+                Modifier.fillMaxWidth().shadow(16.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).background(NexaColors.Surface)
                     .border(1.dp, NexaColors.GlassBorderSubtle, RoundedCornerShape(22.dp)).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -305,7 +306,7 @@ fun ProfileScreen(
             }
 
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                Modifier.fillMaxWidth().shadow(18.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp))
                     .background(NexaColors.Surface)
                     .border(1.dp, NexaColors.GlassBorderSubtle, RoundedCornerShape(24.dp))
                     .padding(20.dp),
@@ -351,7 +352,7 @@ fun ProfileScreen(
                     Text("Grafik artis bulan ini akan muncul setelah kamu mulai mendengarkan musik.", style = MaterialTheme.typography.bodyMedium, color = NexaColors.TextSecondary)
                 } else {
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(NexaColors.Surface).padding(16.dp),
+                        Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(NexaColors.Surface).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         artistCounts.forEach { entry ->
