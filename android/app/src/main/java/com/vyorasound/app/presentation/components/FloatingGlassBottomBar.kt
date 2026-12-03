@@ -158,9 +158,9 @@ fun FloatingGlassBottomBar(
                     Color(0xFFDDEBE8).copy(alpha = 0.14f),
                     Color(0xFFB8CFD0).copy(alpha = 0.19f)
                 ) else listOf(
-                    NexaColors.GlassStrong.copy(alpha = 0.94f),
-                    NexaColors.SurfaceHigh.copy(alpha = 0.90f),
-                    NexaColors.Surface.copy(alpha = 0.84f)
+                    NexaColors.SurfaceHigh.copy(alpha = 0.98f),
+                    NexaColors.SurfaceHigh.copy(alpha = 0.98f),
+                    NexaColors.SurfaceHigh.copy(alpha = 0.98f)
                 )))
                 .border(1.dp, Brush.verticalGradient(if (NexaColors.IsLiquidGlass) listOf(
                     Color.White.copy(alpha = 0.90f),
