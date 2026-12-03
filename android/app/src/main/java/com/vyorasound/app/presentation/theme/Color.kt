@@ -19,12 +19,12 @@ private val DefaultPalette = VyoraPalette(
     Color(0xFFB7B2C2), Color(0xFFFF8198), Color(0xFF72D8C2)
 )
 
-// Liquid Glass: neutral smoked-glass foundation; lavender is only a restrained light accent.
+// Liquid Glass: clear neutral crystal over a softly lit, non-solid backdrop.
 private val LiquidGlassPalette = VyoraPalette(
-    Color(0xFF111218), Color(0xFF1B1D26), Color(0x661B1D27), Color(0x80272A36),
-    Color(0x38FFFFFF), Color(0x55FFFFFF), Color(0x8CFFFFFF), Color(0x45FFFFFF),
-    Color(0xFFCBB9F4), Color(0xFF9D82D9), Color(0xFF191522), Color(0xFFF7F5FC),
-    Color(0xFFE0DCEB), Color(0xFFFF91AE), Color(0xFF83E2D0)
+    Color(0xFFE5E9E8), Color(0xFFDCE3E1), Color(0x1FFFFFFF), Color(0x2BFFFFFF),
+    Color(0x18FFFFFF), Color(0x30FFFFFF), Color(0xA8FFFFFF), Color(0x55FFFFFF),
+    Color(0xFF52666A), Color(0xFF789094), Color(0xFFFFFFFF), Color(0xFF263437),
+    Color(0xFF59696B), Color(0xFFB85E70), Color(0xFF477F72)
 )
 
 object NexaColors {
