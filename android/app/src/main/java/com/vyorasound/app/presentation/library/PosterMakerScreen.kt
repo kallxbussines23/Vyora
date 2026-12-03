@@ -234,6 +234,8 @@ fun PosterMakerScreen(
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }
     var coverScale by remember { mutableFloatStateOf(1f) }
+    val coverOffsets = remember { mutableStateMapOf<String, Pair<Float, Float>>() }
+    var selectedCoverId by remember { mutableStateOf<String?>(null) }
     var posterRatio by remember { mutableFloatStateOf(9f / 14f) }
     var fitPhoto by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
@@ -367,7 +369,7 @@ fun PosterMakerScreen(
                         Box(
                             modifier = Modifier.fillMaxWidth().aspectRatio(posterRatio)
                                 .clip(RoundedCornerShape(12.dp))
-                                .pointerInput(photo, brushMode, brushAddMode, brushSize, fitPhoto, posterRatio) {
+                                .pointerInput(photo, brushMode, brushAddMode, brushSize, fitPhoto, posterRatio, selectedCoverId) {
                                     var previousBrushPoint: androidx.compose.ui.geometry.Offset? = null
                                     detectDragGestures(
                                         onDragStart = { previousBrushPoint = it },
@@ -399,6 +401,13 @@ fun PosterMakerScreen(
                                                 foregroundRevision++
                                             }
                                             previousBrushPoint = point
+                                        } else if (!brushMode && selectedCoverId != null) {
+                                            val id = selectedCoverId!!
+                                            val current = coverOffsets[id] ?: (0f to 0f)
+                                            coverOffsets[id] = (
+                                                current.first + drag.x / size.width,
+                                                current.second + drag.y / size.height
+                                            )
                                         } else if (!brushMode) {
                                             panX = (panX + drag.x / size.width * 2f).coerceIn(-1f, 1f)
                                             panY = (panY + drag.y / size.height * 2f).coerceIn(-1f, 1f)
@@ -417,6 +426,7 @@ fun PosterMakerScreen(
                                 fitPhoto = fitPhoto,
                                 coverScale = coverScale,
                                 frontSongIds = frontSongIds.toSet(),
+                                coverOffsets = coverOffsets.toMap(),
                                 foregroundRevision = foregroundRevision,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -825,8 +835,33 @@ fun PosterMakerScreen(
             }
             item {
                 if (photo != null) {
+                    Text("Atur posisi cover", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Text("Pilih cover, lalu seret langsung di pratinjau untuk memindahkannya.", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        selectedSongs.forEach { song ->
+                            Button(
+                                onClick = { selectedCoverId = if (selectedCoverId == song.id) null else song.id },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (selectedCoverId == song.id) NexaColors.Primary else NexaColors.SurfaceHigh,
+                                    contentColor = if (selectedCoverId == song.id) NexaColors.OnPrimary else NexaColors.TextPrimary
+                                ),
+                                modifier = Modifier.weight(1f)
+                            ) { Text(song.title.take(8), maxLines = 1) }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            onClick = { coverOffsets.clear(); selectedCoverId = null },
+                            colors = ButtonDefaults.buttonColors(containerColor = NexaColors.SurfaceHigh, contentColor = NexaColors.TextPrimary),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Posisi otomatis") }
+                        Button(
+                            onClick = { coverScale = 1f },
+                            colors = ButtonDefaults.buttonColors(containerColor = NexaColors.SurfaceHigh, contentColor = NexaColors.TextPrimary),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Reset ukuran") }
+                    }
                     Text("Ukuran cover", color = NexaColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                    Text("Atur besar atau kecil semua kartu musik.", color = NexaColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                     Slider(value = coverScale, onValueChange = { coverScale = it }, valueRange = 0.5f..2f)
                     Text("${(coverScale * 100).toInt()}% · 50–200%", color = NexaColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
                 }
@@ -893,7 +928,7 @@ fun PosterMakerScreen(
                             scope.launch {
                                 isSaving = true
                                 val poster = withContext(Dispatchers.Default) {
-                                    PosterCanvasRenderer.render(source, songs, panX, panY, posterCovers.toMap(), foreground, posterRatio, fitPhoto, coverScale, frontSongIds.toSet())
+                                    PosterCanvasRenderer.render(source, songs, panX, panY, posterCovers.toMap(), foreground, posterRatio, fitPhoto, coverScale, frontSongIds.toSet(), coverOffsets.toMap())
                                 }
                                 pendingExport = poster
                                 isSaving = false
@@ -928,6 +963,7 @@ private fun PosterPreviewCanvas(
     fitPhoto: Boolean,
     coverScale: Float,
     frontSongIds: Set<String>,
+    coverOffsets: Map<String, Pair<Float, Float>>,
     foregroundRevision: Int,
     modifier: Modifier = Modifier
 ) {
@@ -936,7 +972,7 @@ private fun PosterPreviewCanvas(
         drawIntoCanvas { composeCanvas ->
             PosterCanvasRenderer.draw(
                 composeCanvas.nativeCanvas, size.width, size.height, source, songs, covers,
-                foreground, panX, panY, posterRatio, fitPhoto, coverScale, frontSongIds
+                foreground, panX, panY, posterRatio, fitPhoto, coverScale, frontSongIds, coverOffsets
             )
         }
     }
