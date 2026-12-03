@@ -196,8 +196,8 @@ fun GlassPill(
             .background(
                 Brush.verticalGradient(
                     if (NexaColors.IsLiquidGlass) {
-                        if (selected) listOf(Color.White.copy(alpha = 0.38f), Color(0xFFDDEBE8).copy(alpha = 0.22f), Color(0xFFB8CFD0).copy(alpha = 0.28f))
-                        else listOf(Color.White.copy(alpha = 0.20f), Color(0xFFDDEBE8).copy(alpha = 0.13f))
+                        if (selected) listOf(Color(0xFFFFFEF8).copy(alpha = 0.96f), Color(0xFFF3F7E6).copy(alpha = 0.92f), Color(0xFFE3EBD1).copy(alpha = 0.90f))
+                        else listOf(Color(0xFFFFFEF8).copy(alpha = 0.90f), Color(0xFFF0F4E5).copy(alpha = 0.86f))
                     } else if (selected) listOf(
                         NexaColors.GlassStrong.copy(alpha = 0.92f),
                         NexaColors.Primary.copy(alpha = 0.22f),
