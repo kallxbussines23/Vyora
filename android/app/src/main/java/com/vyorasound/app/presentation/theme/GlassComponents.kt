@@ -100,18 +100,18 @@ fun GlassCard(
     val alpha = backgroundAlpha.coerceIn(if (NexaColors.IsLiquidGlass) 0.06f else 0.48f, 1f)
     val baseModifier = modifier
         .shadow(
-            elevation = if (NexaColors.IsLiquidGlass) 26.dp else 13.dp,
+            elevation = if (NexaColors.IsLiquidGlass) 32.dp else 16.dp,
             shape = shape,
-            ambientColor = if (NexaColors.IsLiquidGlass) Color(0xFF78949A).copy(alpha = 0.16f) else NexaColors.Accent.copy(alpha = 0.16f),
-            spotColor = Color(0xFF52666A).copy(alpha = if (NexaColors.IsLiquidGlass) 0.13f else 0.22f)
+            ambientColor = Color.Black.copy(alpha = if (NexaColors.IsLiquidGlass) 0.105f else 0.085f),
+            spotColor = Color.Black.copy(alpha = if (NexaColors.IsLiquidGlass) 0.14f else 0.12f)
         )
         .clip(shape)
         .background(
             Brush.verticalGradient(
                 if (NexaColors.IsLiquidGlass) listOf(
-                    Color.White.copy(alpha = 0.46f * alpha.coerceAtLeast(0.58f)),
-                    Color(0xFFF7FCFB).copy(alpha = 0.24f * alpha.coerceAtLeast(0.58f)),
-                    Color(0xFFC9DCDD).copy(alpha = 0.30f * alpha.coerceAtLeast(0.58f))
+                    Color.White.copy(alpha = 0.62f * alpha.coerceAtLeast(0.64f)),
+                    Color(0xFFF7FCFB).copy(alpha = 0.34f * alpha.coerceAtLeast(0.64f)),
+                    Color(0xFFB9D0D1).copy(alpha = 0.38f * alpha.coerceAtLeast(0.64f))
                 ) else listOf(
                     NexaColors.GlassStrong.copy(alpha = NexaColors.GlassStrong.alpha * alpha),
                     NexaColors.Surface.copy(alpha = NexaColors.Surface.alpha * alpha),
@@ -171,10 +171,10 @@ fun GlassPill(
     Row(
         modifier = modifier
             .shadow(
-                elevation = if (selected) 8.dp else 4.dp,
+                elevation = if (selected) 12.dp else 8.dp,
                 shape = shape,
-                ambientColor = if (NexaColors.IsLiquidGlass) Color(0xFF78949A).copy(alpha = 0.12f) else NexaColors.Accent.copy(alpha = 0.12f),
-                spotColor = Color(0xFF52666A).copy(alpha = if (NexaColors.IsLiquidGlass) 0.10f else 0.16f)
+                ambientColor = Color.Black.copy(alpha = 0.075f),
+                spotColor = Color.Black.copy(alpha = 0.10f)
             )
             .clip(shape)
             .background(
