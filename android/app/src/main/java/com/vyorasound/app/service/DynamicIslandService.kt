@@ -221,14 +221,14 @@ class DynamicIslandService : Service() {
         }
         artist.visibility = if (expanded) View.VISIBLE else View.GONE
         lyric.visibility = if (expanded && lyricsLines.isNotEmpty()) View.VISIBLE else View.GONE
-        root.minimumHeight = if (expanded) dp(116) else dp(50)
+        root.minimumHeight = if (expanded) dp(116) else dp(42)
         root.requestLayout()
         visibilityButton.text = if (expanded) "◉" else "◎"
         visibilityButton.contentDescription = if (expanded) "Sembunyikan lirik dan perkecil island" else "Tampilkan lirik dan perbesar island"
 
         val params = island?.layoutParams as? WindowManager.LayoutParams
         if (params != null) {
-            params.width = (resources.displayMetrics.widthPixels * (if (expanded) 0.94f else 0.88f)).toInt()
+            params.width = (resources.displayMetrics.widthPixels * (if (expanded) 0.94f else 0.16f)).toInt()
             params.height = if (expanded) dp(116) else dp(42)
             runCatching {
                 island?.requestLayout()
@@ -263,7 +263,7 @@ class DynamicIslandService : Service() {
             WindowManager.LayoutParams.TYPE_PHONE
         }
         val params = WindowManager.LayoutParams(
-            (resources.displayMetrics.widthPixels * (if (expanded) 0.94f else 0.88f)).toInt(),
+            (resources.displayMetrics.widthPixels * (if (expanded) 0.94f else 0.16f)).toInt(),
             if (expanded) dp(116) else dp(42),
             type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
