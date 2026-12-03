@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -97,7 +98,7 @@ fun GlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val alpha = backgroundAlpha.coerceIn(if (NexaColors.IsLiquidGlass) 0.06f else 0.48f, 1f)
+    val alpha = backgroundAlpha.coerceIn(if (NexaColors.IsLiquidGlass) 0.88f else 0.48f, 1f)
     val baseModifier = modifier
         .shadow(
             elevation = if (NexaColors.IsLiquidGlass) 32.dp else 16.dp,
@@ -109,9 +110,9 @@ fun GlassCard(
         .background(
             Brush.verticalGradient(
                 if (NexaColors.IsLiquidGlass) listOf(
-                    Color.White.copy(alpha = 0.62f * alpha.coerceAtLeast(0.64f)),
-                    Color(0xFFF7FCFB).copy(alpha = 0.34f * alpha.coerceAtLeast(0.64f)),
-                    Color(0xFFB9D0D1).copy(alpha = 0.38f * alpha.coerceAtLeast(0.64f))
+                    Color(0xFFFFFEF8).copy(alpha = 0.96f * alpha),
+                    Color(0xFFF5F8E9).copy(alpha = 0.94f * alpha),
+                    Color(0xFFE5ECD4).copy(alpha = 0.92f * alpha)
                 ) else listOf(
                     NexaColors.GlassStrong.copy(alpha = NexaColors.GlassStrong.alpha * alpha),
                     NexaColors.Surface.copy(alpha = NexaColors.Surface.alpha * alpha),
@@ -138,6 +139,21 @@ fun GlassCard(
             if (onClick != null) current.clickable(onClick = onClick) else current
         }
     Box(modifier = baseModifier) {
+        if (NexaColors.IsLiquidGlass) {
+            Box(
+                Modifier.fillMaxSize()
+                    .blur(22.dp)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(Color.White.copy(alpha = 0.54f), Color(0xFFDDE8BD).copy(alpha = 0.20f), Color.Transparent)
+                        )
+                    )
+            )
+            Box(
+                Modifier.fillMaxWidth().height(34.dp).align(Alignment.TopCenter)
+                    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.Transparent)))
+            )
+        }
         Box(
             Modifier
                 .fillMaxWidth()
