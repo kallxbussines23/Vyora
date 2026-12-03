@@ -290,7 +290,7 @@ class VyoraLockScreenAccessibilityService : AccessibilityService() {
                 val ms = m.groupValues[3].padEnd(3, '0').take(3).toLongOrNull() ?: 0L
                 val text = m.groupValues[4].trim()
                 if (text.isBlank()) null else (min * 60000L + sec * 1000L + ms) to text
-            }.sortedBy { it.first }
+            }.sortedBy { it.first }.toList()
             if (lyrics.isEmpty()) {
                 val plain = result?.plainLyrics.orEmpty().lineSequence().filter { it.isNotBlank() }.take(4).joinToString("\n")
                 if (plain.isNotBlank()) lyrics = listOf(0L to plain)
