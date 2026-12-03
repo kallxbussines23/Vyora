@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.unit.dp
@@ -21,7 +22,23 @@ fun NexaMusicTheme(
     content: @Composable () -> Unit
 ) {
     SideEffect { NexaColors.applyTheme(themeId) }
-    val colorScheme = darkColorScheme(
+    val colorScheme = if (NexaColors.IsLiquidGlass) lightColorScheme(
+        primary = NexaColors.Primary,
+        onPrimary = NexaColors.OnPrimary,
+        primaryContainer = NexaColors.Accent.copy(alpha = 0.28f),
+        onPrimaryContainer = NexaColors.TextPrimary,
+        secondary = NexaColors.Accent,
+        onSecondary = NexaColors.TextPrimary,
+        background = NexaColors.Background,
+        onBackground = NexaColors.TextPrimary,
+        surface = NexaColors.Surface,
+        onSurface = NexaColors.TextPrimary,
+        surfaceVariant = NexaColors.SurfaceHigh,
+        onSurfaceVariant = NexaColors.TextSecondary,
+        outline = NexaColors.GlassBorder,
+        error = NexaColors.Error,
+        onError = NexaColors.TextPrimary
+    ) else darkColorScheme(
         primary = NexaColors.Primary,
         onPrimary = NexaColors.OnPrimary,
         primaryContainer = NexaColors.Accent.copy(alpha = 0.24f),
