@@ -59,9 +59,9 @@ fun NexaAmbientBackground(
                 )
             )
     ) {
-        // Keep the original Default lighting; Liquid Glass uses neutral reflections with a restrained violet glint.
-        val ambientTop = if (NexaColors.IsLiquidGlass) Color.White.copy(alpha = 0.055f) else NexaColors.Primary.copy(alpha = 0.20f)
-        val ambientBottom = if (NexaColors.IsLiquidGlass) NexaColors.Accent.copy(alpha = 0.055f) else NexaColors.Accent.copy(alpha = 0.16f)
+        // Neutral daylight refractions; the backdrop stays softly tinted, never a flat white or black slab.
+        val ambientTop = if (NexaColors.IsLiquidGlass) Color(0xFFDDEBE8).copy(alpha = 0.34f) else NexaColors.Primary.copy(alpha = 0.20f)
+        val ambientBottom = if (NexaColors.IsLiquidGlass) Color(0xFFC9D9E5).copy(alpha = 0.30f) else NexaColors.Accent.copy(alpha = 0.16f)
         Box(
             Modifier
                 .align(Alignment.TopEnd)
@@ -97,18 +97,22 @@ fun GlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val alpha = backgroundAlpha.coerceIn(0.48f, 1f)
+    val alpha = backgroundAlpha.coerceIn(if (NexaColors.IsLiquidGlass) 0.06f else 0.48f, 1f)
     val baseModifier = modifier
         .shadow(
-            elevation = 13.dp,
+            elevation = if (NexaColors.IsLiquidGlass) 20.dp else 13.dp,
             shape = shape,
-            ambientColor = NexaColors.Accent.copy(alpha = if (NexaColors.IsLiquidGlass) 0.075f else 0.16f),
-            spotColor = Color.Black.copy(alpha = 0.22f)
+            ambientColor = if (NexaColors.IsLiquidGlass) Color(0xFF78949A).copy(alpha = 0.16f) else NexaColors.Accent.copy(alpha = 0.16f),
+            spotColor = Color(0xFF52666A).copy(alpha = if (NexaColors.IsLiquidGlass) 0.13f else 0.22f)
         )
         .clip(shape)
         .background(
             Brush.verticalGradient(
-                listOf(
+                if (NexaColors.IsLiquidGlass) listOf(
+                    Color.White.copy(alpha = 0.24f * alpha.coerceAtLeast(0.42f)),
+                    Color(0xFFEAF5F2).copy(alpha = 0.10f * alpha.coerceAtLeast(0.42f)),
+                    Color(0xFFD8E5E7).copy(alpha = 0.17f * alpha.coerceAtLeast(0.42f))
+                ) else listOf(
                     NexaColors.GlassStrong.copy(alpha = NexaColors.GlassStrong.alpha * alpha),
                     NexaColors.Surface.copy(alpha = NexaColors.Surface.alpha * alpha),
                     NexaColors.SurfaceHigh.copy(alpha = NexaColors.SurfaceHigh.alpha * alpha)
@@ -116,9 +120,13 @@ fun GlassCard(
             )
         )
         .border(
-            width = 1.dp,
+            width = if (NexaColors.IsLiquidGlass) 1.15.dp else 1.dp,
             brush = Brush.verticalGradient(
-                listOf(
+                if (NexaColors.IsLiquidGlass) listOf(
+                    Color.White.copy(alpha = 0.88f),
+                    Color.White.copy(alpha = 0.30f),
+                    Color(0xFF8FA9AC).copy(alpha = 0.38f)
+                ) else listOf(
                     NexaColors.GlassBorder.copy(alpha = 0.92f),
                     NexaColors.GlassBorderSubtle.copy(alpha = 0.52f),
                     NexaColors.GlassBorderSubtle.copy(alpha = 0.30f)
@@ -140,7 +148,7 @@ fun GlassCard(
                         listOf(
                             Color.Transparent,
                             Color.White.copy(alpha = 0.22f),
-                            NexaColors.Accent.copy(alpha = if (NexaColors.IsLiquidGlass) 0.055f else 0.22f),
+                            Color(0xFFB8D0D0).copy(alpha = if (NexaColors.IsLiquidGlass) 0.12f else 0.22f),
                             Color.Transparent
                         )
                     )
@@ -165,13 +173,16 @@ fun GlassPill(
             .shadow(
                 elevation = if (selected) 8.dp else 4.dp,
                 shape = shape,
-                ambientColor = NexaColors.Accent.copy(alpha = 0.12f),
-                spotColor = Color.Black.copy(alpha = 0.16f)
+                ambientColor = if (NexaColors.IsLiquidGlass) Color(0xFF78949A).copy(alpha = 0.12f) else NexaColors.Accent.copy(alpha = 0.12f),
+                spotColor = Color(0xFF52666A).copy(alpha = if (NexaColors.IsLiquidGlass) 0.10f else 0.16f)
             )
             .clip(shape)
             .background(
                 Brush.verticalGradient(
-                    if (selected) listOf(
+                    if (NexaColors.IsLiquidGlass) {
+                        if (selected) listOf(Color.White.copy(alpha = 0.38f), Color(0xFFDDEBE8).copy(alpha = 0.22f), Color(0xFFB8CFD0).copy(alpha = 0.28f))
+                        else listOf(Color.White.copy(alpha = 0.20f), Color(0xFFDDEBE8).copy(alpha = 0.13f))
+                    } else if (selected) listOf(
                         NexaColors.GlassStrong.copy(alpha = 0.92f),
                         NexaColors.Primary.copy(alpha = 0.22f),
                         NexaColors.SurfaceHigh.copy(alpha = 0.82f)
@@ -186,7 +197,7 @@ fun GlassPill(
                 brush = Brush.verticalGradient(
                     listOf(
                         Color.White.copy(alpha = if (selected) 0.78f else 0.48f),
-                        NexaColors.GlassBorderSubtle.copy(alpha = 0.34f)
+                        (if (NexaColors.IsLiquidGlass) Color(0xFF91AAAC) else NexaColors.GlassBorderSubtle).copy(alpha = 0.34f)
                     )
                 ),
                 shape = shape
