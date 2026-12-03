@@ -51,6 +51,12 @@ class VyoraLockScreenAccessibilityService : AccessibilityService() {
     private lateinit var cover: ImageView
     private lateinit var card: LinearLayout
     private var positionMs = 0L
+    private var expanded = true
+    private var windowParams: WindowManager.LayoutParams? = null
+    private lateinit var lockMark: TextView
+    private lateinit var hideButton: TextView
+    private lateinit var expandButton: TextView
+    private lateinit var spacer: android.view.View
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -108,7 +114,38 @@ class VyoraLockScreenAccessibilityService : AccessibilityService() {
             clipChildren = false
             clipToPadding = false
         }
-        val lockMark = TextView(this).apply {
+        hideButton = TextView(this).apply {
+            text = "⌄  Sembunyikan player"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(0x66000000)
+                setStroke(dp(1), 0x66FFFFFF)
+            }
+            setTextColor(Color.WHITE)
+            contentDescription = "Sembunyikan player menjadi mini"
+            setOnClickListener { setExpanded(false) }
+        }
+        root.addView(hideButton, LinearLayout.LayoutParams(-2, dp(38)).apply { gravity = Gravity.END })
+        expandButton = TextView(this).apply {
+            text = "⌃  Buka player lengkap"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(20).toFloat()
+                setColor(0xDD20251C.toInt())
+                setStroke(dp(1), 0x88FFFFFF.toInt())
+            }
+            setTextColor(Color.WHITE)
+            contentDescription = "Tampilkan player lengkap"
+            setOnClickListener { setExpanded(true) }
+            visibility = android.view.View.GONE
+        }
+        root.addView(expandButton, LinearLayout.LayoutParams(-2, dp(44)).apply { gravity = Gravity.CENTER })
+        lockMark = TextView(this).apply {
             text = "⌑"
             textSize = 13f
             setTextColor(Color.WHITE)
@@ -144,6 +181,8 @@ class VyoraLockScreenAccessibilityService : AccessibilityService() {
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         root.addView(lyric, LinearLayout.LayoutParams(-1, dp(132)))
+        spacer = android.view.View(this)
+        root.addView(spacer, LinearLayout.LayoutParams(-1, 0, 1f))
 
         card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -194,6 +233,7 @@ class VyoraLockScreenAccessibilityService : AccessibilityService() {
         })
         overlay = root
         applyTheme()
+        setExpanded(true)
     }
 
     private fun label(size: Float, bold: Boolean) = TextView(this).apply {
@@ -242,7 +282,7 @@ class VyoraLockScreenAccessibilityService : AccessibilityService() {
         if (shouldShow && overlay?.parent == null) {
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
-                dp(380),
+                resources.displayMetrics.heightPixels - dp(112),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -250,11 +290,29 @@ class VyoraLockScreenAccessibilityService : AccessibilityService() {
                 android.graphics.PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                y = dp(30)
+                y = 0
             }
+            windowParams = params
             runCatching { wm.addView(overlay, params) }.onFailure { removeOverlay() }
         } else if (!shouldShow) {
             removeOverlay()
+        }
+    }
+
+    private fun setExpanded(value: Boolean) {
+        expanded = value
+        if (!::hideButton.isInitialized || !::expandButton.isInitialized) return
+        hideButton.visibility = if (expanded) android.view.View.VISIBLE else android.view.View.GONE
+        expandButton.visibility = if (expanded) android.view.View.GONE else android.view.View.VISIBLE
+        lockMark.visibility = if (expanded) android.view.View.VISIBLE else android.view.View.GONE
+        date.visibility = if (expanded) android.view.View.VISIBLE else android.view.View.GONE
+        clock.visibility = if (expanded) android.view.View.VISIBLE else android.view.View.GONE
+        lyric.visibility = if (expanded) android.view.View.VISIBLE else android.view.View.GONE
+        spacer.visibility = if (expanded) android.view.View.VISIBLE else android.view.View.GONE
+        val params = windowParams
+        if (params != null && overlay?.parent != null) {
+            params.height = if (expanded) resources.displayMetrics.heightPixels - dp(112) else dp(190)
+            runCatching { wm.updateViewLayout(overlay, params) }.onFailure { removeOverlay() }
         }
     }
 
