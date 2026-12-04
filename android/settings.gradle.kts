@@ -18,11 +18,18 @@ dependencyResolutionManagement {
   repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
   repositories {
     google()
-    mavenCentral()
+    // Route JitPack-only groups directly to JitPack. This avoids Maven Central
+    // rate limits from blocking resolution before Gradle reaches the correct host.
     maven("https://jitpack.io") {
       content {
         includeGroup("com.github.TeamNewPipe")
         includeGroup("com.github.styropyr0")
+      }
+    }
+    mavenCentral {
+      content {
+        excludeGroup("com.github.TeamNewPipe")
+        excludeGroup("com.github.styropyr0")
       }
     }
   }
