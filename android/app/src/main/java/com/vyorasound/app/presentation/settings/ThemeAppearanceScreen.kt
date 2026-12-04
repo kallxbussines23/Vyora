@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.vyorasound.app.presentation.theme.NexaColors
 import com.vyorasound.app.presentation.theme.THEME_DEFAULT
 import com.vyorasound.app.presentation.theme.THEME_LIQUID_GLASS
+import com.vyorasound.app.presentation.theme.THEME_PURE_GLASS
 
 @Composable
 fun ThemeAppearanceScreen(
@@ -73,6 +74,14 @@ fun ThemeAppearanceScreen(
             selected = selectedTheme == THEME_LIQUID_GLASS,
             onClick = { onSelectTheme(THEME_LIQUID_GLASS) },
             preview = { LiquidGlassThemePreview() }
+        )
+
+        ThemeOptionCard(
+            title = "Pure Glass",
+            description = "Kaca bening netral dengan blur backdrop yang halus",
+            selected = selectedTheme == THEME_PURE_GLASS,
+            onClick = { onSelectTheme(THEME_PURE_GLASS) },
+            preview = { PureGlassThemePreview() }
         )
     }
 }
@@ -190,4 +199,52 @@ private fun LiquidGlassThemePreview() {
             }
         }
     }
+
+@Composable
+private fun PureGlassThemePreview() {
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        Modifier.fillMaxSize().background(Color(0xFF12181E)).padding(13.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier.align(Alignment.TopStart).size(72.dp).clip(CircleShape)
+                .background(Color(0xFF53616B).copy(alpha = 0.42f))
+        )
+        Box(
+            Modifier.align(Alignment.BottomEnd).size(84.dp).clip(CircleShape)
+                .background(Color(0xFF3D4B55).copy(alpha = 0.70f))
+        )
+        Column(
+            Modifier.fillMaxWidth().clip(shape)
+                .background(Color.White.copy(alpha = 0.085f))
+                .border(1.dp, Color.White.copy(alpha = 0.28f), shape)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(27.dp).clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.17f))
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                )
+                Spacer(Modifier.size(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.fillMaxWidth(0.44f).height(7.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.90f)))
+                    Box(Modifier.fillMaxWidth(0.27f).height(5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.42f)))
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.28f)))
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                repeat(3) { index ->
+                    Box(
+                        Modifier.weight(1f).height(28.dp).clip(RoundedCornerShape(8.dp))
+                            .background(Color.White.copy(alpha = if (index == 0) 0.14f else 0.065f))
+                            .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(8.dp))
+                    )
+                }
+            }
+        }
+    }
+}
 }
