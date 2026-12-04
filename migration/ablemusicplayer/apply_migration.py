@@ -26,12 +26,20 @@ def main() -> None:
         raise SystemExit("Migration stopped: VYORA Gradle project root was not found")
 
     settings_file = root / "settings.gradle.kts"
-    settings = replace_once(
-        settings_file.read_text(encoding="utf-8"),
-        "    mavenCentral()\n  }\n}\n\nrootProject.name",
-        '    mavenCentral()\n    maven("https://jitpack.io") {\n      content { includeGroup("com.github.TeamNewPipe") }\n    }\n  }\n}\n\nrootProject.name',
-        "dependency repository block",
-    )
+    settings = settings_file.read_text(encoding="utf-8")
+    if 'maven("https://jitpack.io")' not in settings:
+        settings = replace_once(
+            settings,
+            "    mavenCentral()\\n  }\\n}\\n\\nrootProject.name",
+            '    mavenCentral()\\n    maven("https://jitpack.io") {\\n      content { includeGroup("com.github.TeamNewPipe") }\\n    }\\n  }\\n}\\n\\nrootProject.name',
+            "dependency repository block",
+        )
+    elif 'includeGroup("com.github.TeamNewPipe")' not in settings:
+        settings = settings.replace(
+            'maven("https://jitpack.io") {',
+            'maven("https://jitpack.io") {\\n      content { includeGroup("com.github.TeamNewPipe") }',
+            1,
+        )
     settings_file.write_text(settings, encoding="utf-8")
 
     catalog_file = root / "gradle/libs.versions.toml"
