@@ -116,6 +116,9 @@ import com.vyorasound.app.presentation.settings.DownloadInfoScreen
 import com.vyorasound.app.presentation.settings.ThemeAppearanceScreen
 import com.vyorasound.app.presentation.theme.NexaAmbientBackground
 import com.vyorasound.app.presentation.theme.NexaColors
+import com.vyorasound.app.presentation.theme.LocalPureGlassBackdrop
+import com.vyorasound.app.presentation.theme.PureGlassSurface
+import com.styropyr0.prismal.sources.prismalGlassLayer
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -144,6 +147,7 @@ fun NexaAppShell(container: AppContainer) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    val pureGlassBackdrop = LocalPureGlassBackdrop.current
 
     val playerState by container.playerController.uiState.collectAsStateWithLifecycle()
     val offlineSongs by container.playerController.offlineSongs.collectAsStateWithLifecycle()
@@ -265,7 +269,10 @@ fun NexaAppShell(container: AppContainer) {
             NavHost(
                 navController = navController,
                 startDestination = NexaTab.HOME.route,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(
+                    if (NexaColors.IsPureGlass) pureGlassBackdrop?.let { Modifier.prismalGlassLayer(it) } ?: Modifier
+                    else Modifier
+                ),
                 enterTransition = {
                     val fromIndex = NexaTab.entries.indexOfFirst { it.route == initialState.destination.route }
                     val toIndex = NexaTab.entries.indexOfFirst { it.route == targetState.destination.route }
@@ -503,53 +510,63 @@ fun NexaAppShell(container: AppContainer) {
                 label = "vyora_dock_morph"
             ) { compact ->
                 if (compact) {
-                    Row(
+                    PureGlassSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(9.dp)
+                        cornerRadius = 25.dp
                     ) {
-                        FloatingGlassBottomBar(
-                            currentRoute = currentRoute,
-                            compact = true,
-                            onTabSelected = { tab ->
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
+                        Row(
+                            modifier = Modifier.fillMaxWidth().then(if (NexaColors.IsPureGlass) Modifier.padding(5.dp) else Modifier),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(9.dp)
+                        ) {
+                            FloatingGlassBottomBar(
+                                currentRoute = currentRoute,
+                                compact = true,
+                                onTabSelected = { tab ->
+                                    navController.navigate(tab.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
                                 }
-                            }
-                        )
-                        MiniPlayer(
-                            playerState = playerState,
-                            onOpenNowPlaying = { nowPlayingOpen = true },
-                            onTogglePlayPause = container.playerController::togglePlayPause,
-                            onSkipNext = container.playerController::skipToNext,
-                            onRetry = container.playerController::retryCurrent,
-                            modifier = Modifier.weight(1f)
-                        )
+                            )
+                            MiniPlayer(
+                                playerState = playerState,
+                                onOpenNowPlaying = { nowPlayingOpen = true },
+                                onTogglePlayPause = container.playerController::togglePlayPause,
+                                onSkipNext = container.playerController::skipToNext,
+                                onRetry = container.playerController::retryCurrent,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 } else {
-                    Column(
+                    PureGlassSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                        cornerRadius = 25.dp
                     ) {
-                        MiniPlayer(
-                            playerState = playerState,
-                            onOpenNowPlaying = { nowPlayingOpen = true },
-                            onTogglePlayPause = container.playerController::togglePlayPause,
-                            onSkipNext = container.playerController::skipToNext,
-                            onRetry = container.playerController::retryCurrent
-                        )
-                        FloatingGlassBottomBar(
-                            currentRoute = currentRoute,
-                            onTabSelected = { tab ->
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
+                        Column(
+                            modifier = Modifier.fillMaxWidth().then(if (NexaColors.IsPureGlass) Modifier.padding(5.dp) else Modifier),
+                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                        ) {
+                            MiniPlayer(
+                                playerState = playerState,
+                                onOpenNowPlaying = { nowPlayingOpen = true },
+                                onTogglePlayPause = container.playerController::togglePlayPause,
+                                onSkipNext = container.playerController::skipToNext,
+                                onRetry = container.playerController::retryCurrent
+                            )
+                            FloatingGlassBottomBar(
+                                currentRoute = currentRoute,
+                                onTabSelected = { tab ->
+                                    navController.navigate(tab.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
                 }
             }
