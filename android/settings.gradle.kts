@@ -23,6 +23,7 @@ dependencyResolutionManagement {
       content {
         includeGroup("com.github.TeamNewPipe")
         includeGroup("com.github.styropyr0")
+        includeGroup("com.github.styropyr0.PrismalAGSL")
       }
     }
   }
