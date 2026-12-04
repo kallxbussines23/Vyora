@@ -64,6 +64,7 @@ import com.vyorasound.app.domain.model.Playlist
 import com.vyorasound.app.domain.model.Song
 import com.vyorasound.app.presentation.theme.GlassCard
 import com.vyorasound.app.presentation.theme.NexaColors
+import com.vyorasound.app.presentation.theme.PureGlassSurface
 
 @Composable
 fun NexaArtwork(
@@ -315,13 +316,23 @@ fun SquareMediaCard(
                         .padding(7.dp)
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(NexaColors.Primary),
+                        .background(
+                            if (NexaColors.IsPureGlass) Color.White.copy(alpha = 0.9f)
+                            else NexaColors.Primary
+                        )
+                        .then(
+                            if (NexaColors.IsPureGlass) Modifier.border(
+                                1.dp,
+                                Color.White.copy(alpha = 0.94f),
+                                CircleShape
+                            ) else Modifier
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = "Putar $title",
-                        tint = NexaColors.OnPrimary,
+                        tint = if (NexaColors.IsPureGlass) Color(0xFF182027) else NexaColors.OnPrimary,
                         modifier = Modifier.size(21.dp)
                     )
                 }
@@ -359,30 +370,92 @@ fun MoodCategoryCard(
     val accent = Color(mood.accentColor or 0xFF000000L).let {
         if (it == Color.Black) NexaColors.Accent else it
     }
-    GlassCard(
-        modifier = modifier.height(68.dp),
-        shape = RoundedCornerShape(18.dp),
-        backgroundAlpha = 0.6f,
-        onClick = onClick
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically
+    if (NexaColors.IsPureGlass) {
+        val cardShape = RoundedCornerShape(18.dp)
+        PureGlassSurface(
+            modifier = modifier
+                .height(68.dp)
+                .border(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.48f),
+                            Color.White.copy(alpha = 0.14f),
+                            Color.White.copy(alpha = 0.30f)
+                        )
+                    ),
+                    cardShape
+                ),
+            cornerRadius = 18.dp,
+            blurRadius = 15.dp
         ) {
-            Box(
+            Row(
                 modifier = Modifier
-                    .width(4.dp)
-                    .height(68.dp)
-                    .background(accent)
-            )
-            Text(
-                text = mood.title,
-                style = MaterialTheme.typography.titleSmall,
-                color = NexaColors.TextPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 14.dp)
-            )
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.095f),
+                                Color.White.copy(alpha = 0.025f),
+                                Color.White.copy(alpha = 0.06f)
+                            )
+                        )
+                    )
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.88f))
+                )
+                Text(
+                    text = mood.title,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                    ),
+                    color = NexaColors.TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 13.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .width(25.dp)
+                        .height(1.dp)
+                        .background(Color.White.copy(alpha = 0.28f))
+                )
+            }
+        }
+    } else {
+        GlassCard(
+            modifier = modifier.height(68.dp),
+            shape = RoundedCornerShape(18.dp),
+            backgroundAlpha = 0.6f,
+            onClick = onClick
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(68.dp)
+                        .background(accent)
+                )
+                Text(
+                    text = mood.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = NexaColors.TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 14.dp)
+                )
+            }
         }
     }
 }
