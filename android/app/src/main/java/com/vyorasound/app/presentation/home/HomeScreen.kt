@@ -357,52 +357,13 @@ private fun HomeResumeCard(
 ) {
     val shape = RoundedCornerShape(24.dp)
     val openSong = { onPlaySong(song, queue) }
-    if (NexaColors.IsPureGlass) {
-        PureGlassSurface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .border(
-                    1.dp,
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.48f),
-                            Color.White.copy(alpha = 0.13f),
-                            Color.White.copy(alpha = 0.30f)
-                        )
-                    ),
-                    shape
-                )
-                .clickable(onClick = openSong)
-                .testTag("home_resume_card"),
-            cornerRadius = 24.dp,
-            blurRadius = 16.dp
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.105f),
-                                Color.White.copy(alpha = 0.035f),
-                                Color.White.copy(alpha = 0.075f)
-                            )
-                        )
-                    )
-            ) {
-                HomeResumeCardContent(song)
-            }
-        }
-    } else {
-        GlassCard(
-            modifier = Modifier.fillMaxWidth().testTag("home_resume_card"),
-            shape = shape,
-            backgroundAlpha = 0.88f,
-            onClick = openSong
-        ) {
-            HomeResumeCardContent(song)
-        }
+    GlassCard(
+        modifier = Modifier.fillMaxWidth().testTag("home_resume_card"),
+        shape = shape,
+        backgroundAlpha = 0.88f,
+        onClick = openSong
+    ) {
+        HomeResumeCardContent(song)
     }
 }
 
