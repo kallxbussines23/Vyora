@@ -1,26 +1,25 @@
 package com.vyorasound.app.presentation.theme
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.styropyr0.prismal.PrismalGlassSurface
-import com.styropyr0.prismal.shapes.PrismalRoundedRectangle
-import com.styropyr0.prismal.sources.PrismalGlassLayer
 
 /**
- * A single shared backdrop captured from the scrolling screen underneath the dock.
- * Keeping the capture scoped to page content avoids blurring every individual card.
- */
-val LocalPureGlassBackdrop = staticCompositionLocalOf<PrismalGlassLayer?> { null }
-
-/**
- * Shared translucent glass surface used for the bottom playback/navigation dock.
- * The neutral tint preserves the color underneath instead of recoloring it.
+ * Safe Pure Glass surface.
+ *
+ * Uses Compose's standard draw pipeline only. No backdrop capture, render-node
+ * recursion, native blur, or Prismal GPU effects are used. The translucent
+ * layered treatment keeps the Pure Glass appearance while remaining stable
+ * on devices with limited/quirky HWUI implementations.
  */
 @Composable
 fun PureGlassSurface(
@@ -29,23 +28,30 @@ fun PureGlassSurface(
     blurRadius: Dp = 13.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val backdrop = LocalPureGlassBackdrop.current
-    if (NexaColors.IsPureGlass && backdrop != null) {
-        PrismalGlassSurface(
-            backdrop = backdrop,
-            modifier = modifier,
-            shape = { PrismalRoundedRectangle(cornerRadius) },
-            blurRadius = blurRadius,
-            tint = Color.White,
-            tintAlpha = 0.075f,
-            saturation = 1f,
-            refractionHeightPx = 0f,
-            refractionAmountPx = 0f,
-            depthEffect = false,
-            chromaticAberration = 0f,
-            content = content
-        )
-    } else {
-        Box(modifier = modifier, content = content)
-    }
+    val shape = RoundedCornerShape(cornerRadius)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.145f),
+                        Color.White.copy(alpha = 0.055f),
+                        Color.White.copy(alpha = 0.095f)
+                    )
+                )
+            )
+            .border(
+                width = 0.85.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.34f),
+                        Color.White.copy(alpha = 0.10f),
+                        Color.White.copy(alpha = 0.22f)
+                    )
+                ),
+                shape = shape
+            ),
+        content = content
+    )
 }
