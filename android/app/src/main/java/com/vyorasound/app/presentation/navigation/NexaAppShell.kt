@@ -116,9 +116,7 @@ import com.vyorasound.app.presentation.settings.DownloadInfoScreen
 import com.vyorasound.app.presentation.settings.ThemeAppearanceScreen
 import com.vyorasound.app.presentation.theme.NexaAmbientBackground
 import com.vyorasound.app.presentation.theme.NexaColors
-import com.vyorasound.app.presentation.theme.LocalPureGlassBackdrop
 import com.vyorasound.app.presentation.theme.PureGlassSurface
-import com.styropyr0.prismal.sources.prismalGlassLayer
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -147,7 +145,6 @@ fun NexaAppShell(container: AppContainer) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val pureGlassBackdrop = LocalPureGlassBackdrop.current
 
     val playerState by container.playerController.uiState.collectAsStateWithLifecycle()
     val offlineSongs by container.playerController.offlineSongs.collectAsStateWithLifecycle()
@@ -269,10 +266,7 @@ fun NexaAppShell(container: AppContainer) {
             NavHost(
                 navController = navController,
                 startDestination = NexaTab.HOME.route,
-                modifier = Modifier.fillMaxSize().then(
-                    if (NexaColors.IsPureGlass) pureGlassBackdrop?.let { Modifier.prismalGlassLayer(it) } ?: Modifier
-                    else Modifier
-                ),
+                modifier = Modifier.fillMaxSize(),
                 enterTransition = {
                     val fromIndex = NexaTab.entries.indexOfFirst { it.route == initialState.destination.route }
                     val toIndex = NexaTab.entries.indexOfFirst { it.route == targetState.destination.route }
