@@ -20,7 +20,10 @@ dependencyResolutionManagement {
     google()
     mavenCentral()
     maven("https://jitpack.io") {
-      content { includeGroup("com.github.TeamNewPipe") }
+      content {
+        includeGroup("com.github.TeamNewPipe")
+        includeGroup("com.github.styropyr0")
+      }
     }
   }
 }
