@@ -14,7 +14,7 @@ android {
 
   defaultConfig {
     applicationId = "com.vyorasound.app"
-    minSdk = 24
+    minSdk = 25
     targetSdk = 36
     versionCode = (project.findProperty("VYORA_VERSION_CODE") as String?)?.toIntOrNull() ?: 1
     versionName = project.findProperty("VYORA_VERSION_NAME") as String? ?: "1.0"
@@ -85,6 +85,7 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // This makes it easy to add them back in the future if needed.
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
+  implementation("com.github.styropyr0:PrismalAGSL:Prismal:v1.0.7")
   // implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)
   implementation(libs.androidx.activity.compose)
