@@ -16,6 +16,7 @@ import com.vyorasound.app.domain.model.RepeatMode
 import com.vyorasound.app.domain.model.Song
 import com.vyorasound.app.presentation.theme.THEME_DEFAULT
 import com.vyorasound.app.presentation.theme.THEME_LIQUID_GLASS
+import com.vyorasound.app.presentation.theme.THEME_PURE_GLASS
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import java.text.SimpleDateFormat
@@ -106,7 +107,11 @@ class VyoraDataStore(
     }
 
     val selectedThemeFlow: Flow<String> = context.vyoraDataStore.data.map { prefs ->
-        if (prefs[Keys.SELECTED_THEME] == THEME_LIQUID_GLASS) THEME_LIQUID_GLASS else THEME_DEFAULT
+        when (prefs[Keys.SELECTED_THEME]) {
+            THEME_LIQUID_GLASS -> THEME_LIQUID_GLASS
+            THEME_PURE_GLASS -> THEME_PURE_GLASS
+            else -> THEME_DEFAULT
+        }
     }
 
     val profileNameFlow: Flow<String> = context.vyoraDataStore.data.map { it[Keys.PROFILE_NAME].orEmpty() }
@@ -126,8 +131,13 @@ class VyoraDataStore(
     }
 
     suspend fun setSelectedTheme(themeId: String) {
+        val normalizedTheme = when (themeId) {
+            THEME_LIQUID_GLASS -> THEME_LIQUID_GLASS
+            THEME_PURE_GLASS -> THEME_PURE_GLASS
+            else -> THEME_DEFAULT
+        }
         context.vyoraDataStore.edit { prefs ->
-            prefs[Keys.SELECTED_THEME] = if (themeId == THEME_LIQUID_GLASS) THEME_LIQUID_GLASS else THEME_DEFAULT
+            prefs[Keys.SELECTED_THEME] = normalizedTheme
         }
     }
 
