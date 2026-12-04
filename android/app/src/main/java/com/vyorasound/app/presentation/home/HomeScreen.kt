@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -457,12 +458,11 @@ private fun HomeResumeCardContent(song: Song) {
                     if (NexaColors.IsPureGlass) Color.White.copy(alpha = 0.9f)
                     else NexaColors.Primary
                 )
-                .then(
-                    if (NexaColors.IsPureGlass) Modifier.border(
-                        1.dp,
-                        Color.White.copy(alpha = 0.92f),
-                        CircleShape
-                    ) else Modifier
+                .border(
+                    width = if (NexaColors.IsPureGlass) 1.dp else 0.dp,
+                    color = if (NexaColors.IsPureGlass) Color.White.copy(alpha = 0.92f)
+                    else Color.Transparent,
+                    shape = CircleShape
                 ),
             contentAlignment = Alignment.Center
         ) {
