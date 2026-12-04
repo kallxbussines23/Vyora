@@ -87,25 +87,29 @@ fun FloatingGlassBottomBar(
         Box(
             modifier = modifier
                 .size(54.dp)
-                .shadow(if (NexaColors.IsLiquidGlass) 24.dp else 12.dp, shape, ambientColor = Color.Black.copy(alpha = 0.09f), spotColor = Color.Black.copy(alpha = 0.13f))
+                .shadow(if (NexaColors.IsPureGlass) 0.dp else if (NexaColors.IsLiquidGlass) 24.dp else 12.dp, shape, ambientColor = Color.Black.copy(alpha = 0.09f), spotColor = Color.Black.copy(alpha = 0.13f))
                 .clip(shape)
-                .background(Brush.verticalGradient(if (NexaColors.IsLiquidGlass) listOf(
-                    Color.White.copy(alpha = 0.24f),
-                    Color(0xFFDDEBE8).copy(alpha = 0.13f),
-                    Color(0xFFB8CFD0).copy(alpha = 0.18f)
-                ) else listOf(
-                    NexaColors.GlassStrong.copy(alpha = 0.92f),
-                    NexaColors.SurfaceHigh.copy(alpha = 0.88f),
-                    NexaColors.Surface.copy(alpha = 0.82f)
-                )))
-                .border(1.dp, Brush.verticalGradient(if (NexaColors.IsLiquidGlass) listOf(
-                    Color.White.copy(alpha = 0.88f),
-                    Color.White.copy(alpha = 0.24f),
-                    Color(0xFF91AAAC).copy(alpha = 0.42f)
-                ) else listOf(
-                    NexaColors.GlassBorder.copy(alpha = 0.92f),
-                    NexaColors.GlassBorderSubtle.copy(alpha = 0.48f)
-                )), shape)
+                .then(
+                    if (NexaColors.IsPureGlass) Modifier
+                    else Modifier
+                        .background(Brush.verticalGradient(if (NexaColors.IsLiquidGlass) listOf(
+                            Color.White.copy(alpha = 0.24f),
+                            Color(0xFFDDEBE8).copy(alpha = 0.13f),
+                            Color(0xFFB8CFD0).copy(alpha = 0.18f)
+                        ) else listOf(
+                            NexaColors.GlassStrong.copy(alpha = 0.92f),
+                            NexaColors.SurfaceHigh.copy(alpha = 0.88f),
+                            NexaColors.Surface.copy(alpha = 0.82f)
+                        )))
+                        .border(1.dp, Brush.verticalGradient(if (NexaColors.IsLiquidGlass) listOf(
+                            Color.White.copy(alpha = 0.88f),
+                            Color.White.copy(alpha = 0.24f),
+                            Color(0xFF91AAAC).copy(alpha = 0.42f)
+                        ) else listOf(
+                            NexaColors.GlassBorder.copy(alpha = 0.92f),
+                            NexaColors.GlassBorderSubtle.copy(alpha = 0.48f)
+                        )), shape)
+                )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
@@ -155,25 +159,29 @@ fun FloatingGlassBottomBar(
         val selectedIndex = NexaTab.entries.indexOfFirst { it.route == currentRoute }
         Box(
             modifier = modifier.fillMaxWidth().height(70.dp)
-                .shadow(if (NexaColors.IsLiquidGlass) 28.dp else 12.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.14f))
+                .shadow(if (NexaColors.IsPureGlass) 0.dp else if (NexaColors.IsLiquidGlass) 28.dp else 12.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.14f))
                 .clip(shape)
-                .background(Brush.verticalGradient(if (NexaColors.IsLiquidGlass) listOf(
-                    Color(0xFFFFFEF8).copy(alpha = 0.94f),
-                    Color(0xFFF4F8E8).copy(alpha = 0.91f),
-                    Color(0xFFE4ECD4).copy(alpha = 0.88f)
-                ) else listOf(
-                    NexaColors.SurfaceHigh.copy(alpha = 0.98f),
-                    NexaColors.SurfaceHigh.copy(alpha = 0.98f),
-                    NexaColors.SurfaceHigh.copy(alpha = 0.98f)
-                )))
-                .border(1.dp, Brush.verticalGradient(if (NexaColors.IsLiquidGlass) listOf(
-                    Color.White.copy(alpha = 0.90f),
-                    Color.White.copy(alpha = 0.25f),
-                    Color(0xFF91AAAC).copy(alpha = 0.42f)
-                ) else listOf(
-                    NexaColors.GlassBorder.copy(alpha = 0.92f),
-                    NexaColors.GlassBorderSubtle.copy(alpha = 0.48f)
-                )), shape)
+                .then(
+                    if (NexaColors.IsPureGlass) Modifier
+                    else Modifier
+                        .background(Brush.verticalGradient(if (NexaColors.IsLiquidGlass) listOf(
+                            Color(0xFFFFFEF8).copy(alpha = 0.94f),
+                            Color(0xFFF4F8E8).copy(alpha = 0.91f),
+                            Color(0xFFE4ECD4).copy(alpha = 0.88f)
+                        ) else listOf(
+                            NexaColors.SurfaceHigh.copy(alpha = 0.98f),
+                            NexaColors.SurfaceHigh.copy(alpha = 0.98f),
+                            NexaColors.SurfaceHigh.copy(alpha = 0.98f)
+                        )))
+                        .border(1.dp, Brush.verticalGradient(if (NexaColors.IsLiquidGlass) listOf(
+                            Color.White.copy(alpha = 0.90f),
+                            Color.White.copy(alpha = 0.25f),
+                            Color(0xFF91AAAC).copy(alpha = 0.42f)
+                        ) else listOf(
+                            NexaColors.GlassBorder.copy(alpha = 0.92f),
+                            NexaColors.GlassBorderSubtle.copy(alpha = 0.48f)
+                        )), shape)
+                )
                 .padding(horizontal = 5.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
