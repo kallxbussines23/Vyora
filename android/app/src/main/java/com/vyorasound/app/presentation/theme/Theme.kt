@@ -6,9 +6,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
-import com.styropyr0.prismal.sources.rememberPrismalGlassLayer
 import androidx.compose.ui.unit.dp
 
 private val NexaShapes = Shapes(
@@ -23,7 +21,6 @@ fun NexaMusicTheme(
     themeId: String = THEME_DEFAULT,
     content: @Composable () -> Unit
 ) {
-    val pureGlassBackdrop = if (themeId == THEME_PURE_GLASS) rememberPrismalGlassLayer() else null
     SideEffect { NexaColors.applyTheme(themeId) }
     val colorScheme = if (NexaColors.IsLiquidGlass) lightColorScheme(
         primary = NexaColors.Primary,
@@ -58,7 +55,5 @@ fun NexaMusicTheme(
         error = NexaColors.Error,
         onError = NexaColors.TextPrimary
     )
-    CompositionLocalProvider(LocalPureGlassBackdrop provides pureGlassBackdrop) {
-        MaterialTheme(colorScheme = colorScheme, typography = NexaTypography, shapes = NexaShapes, content = content)
-    }
+    MaterialTheme(colorScheme = colorScheme, typography = NexaTypography, shapes = NexaShapes, content = content)
 }
