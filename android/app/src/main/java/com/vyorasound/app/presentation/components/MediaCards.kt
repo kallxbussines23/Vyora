@@ -95,6 +95,7 @@ fun NexaArtwork(
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
+    }
 }
 
 @Composable
