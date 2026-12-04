@@ -27,15 +27,28 @@ private val LiquidGlassPalette = VyoraPalette(
     Color(0xFF68735A), Color(0xFFB85E70), Color(0xFF71864A)
 )
 
+// Pure Glass keeps Vyora's canvas neutral so clear surfaces can reveal the content beneath them.
+private val PureGlassPalette = VyoraPalette(
+    Color(0xFF101418), Color(0xFF171D22), Color(0x12FFFFFF), Color(0x1AFFFFFF),
+    Color(0x17FFFFFF), Color(0x24FFFFFF), Color(0x54FFFFFF), Color(0x2EFFFFFF),
+    Color(0xFFE8EEF2), Color(0xFFBFCBD2), Color(0xFF151A1E), Color(0xFFF4F7F8),
+    Color(0xFFAFBAC0), Color(0xFFFF8198), Color(0xFF72D8C2)
+)
+
 object NexaColors {
     private var active by mutableStateOf(DefaultPalette)
     private var activeThemeId by mutableStateOf(THEME_DEFAULT)
 
     val IsLiquidGlass: Boolean get() = activeThemeId == THEME_LIQUID_GLASS
+    val IsPureGlass: Boolean get() = activeThemeId == THEME_PURE_GLASS
 
     fun applyTheme(themeId: String) {
         activeThemeId = themeId
-        active = if (themeId == THEME_LIQUID_GLASS) LiquidGlassPalette else DefaultPalette
+        active = when (themeId) {
+            THEME_LIQUID_GLASS -> LiquidGlassPalette
+            THEME_PURE_GLASS -> PureGlassPalette
+            else -> DefaultPalette
+        }
     }
 
     val Background get() = active.background
@@ -57,3 +70,4 @@ object NexaColors {
 
 const val THEME_DEFAULT = "default"
 const val THEME_LIQUID_GLASS = "liquid_glass"
+const val THEME_PURE_GLASS = "pure_glass"
