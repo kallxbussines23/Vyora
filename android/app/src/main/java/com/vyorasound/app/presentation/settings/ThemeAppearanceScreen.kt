@@ -199,6 +199,7 @@ private fun LiquidGlassThemePreview() {
             }
         }
     }
+}
 
 @Composable
 private fun PureGlassThemePreview() {
@@ -246,5 +247,4 @@ private fun PureGlassThemePreview() {
             }
         }
     }
-}
 }
