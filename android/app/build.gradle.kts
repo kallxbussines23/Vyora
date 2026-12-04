@@ -14,7 +14,7 @@ android {
 
   defaultConfig {
     applicationId = "com.vyorasound.app"
-    minSdk = 25
+    minSdk = 25 // PrismalAGSL supports API 25 and newer.
     targetSdk = 36
     versionCode = (project.findProperty("VYORA_VERSION_CODE") as String?)?.toIntOrNull() ?: 1
     versionName = project.findProperty("VYORA_VERSION_NAME") as String? ?: "1.0"
