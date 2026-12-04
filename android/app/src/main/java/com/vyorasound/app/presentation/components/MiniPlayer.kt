@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,8 +66,8 @@ fun MiniPlayer(
                     .fillMaxWidth()
                     .height(62.dp)
                     .clip(shape)
-                    .background(NexaColors.SurfaceHigh)
-                    .border(1.dp, NexaColors.GlassBorderSubtle, shape)
+                    .background(if (NexaColors.IsPureGlass) Color.Transparent else NexaColors.SurfaceHigh)
+                    .then(if (NexaColors.IsPureGlass) Modifier else Modifier.border(1.dp, NexaColors.GlassBorderSubtle, shape))
                     .clickable(onClick = onOpenNowPlaying)
                     .testTag("mini_player")
             ) {
@@ -124,7 +125,7 @@ fun MiniPlayer(
                         Icon(Icons.Rounded.SkipNext, contentDescription = "Lagu berikutnya", tint = NexaColors.TextPrimary)
                     }
                 }
-                Box(Modifier.fillMaxWidth().height(2.dp).background(NexaColors.BackgroundElevated)) {
+                Box(Modifier.fillMaxWidth().height(2.dp).background(if (NexaColors.IsPureGlass) Color.White.copy(alpha = 0.12f) else NexaColors.BackgroundElevated)) {
                     Box(Modifier.fillMaxWidth(progress).height(2.dp).background(NexaColors.Primary))
                 }
             }
