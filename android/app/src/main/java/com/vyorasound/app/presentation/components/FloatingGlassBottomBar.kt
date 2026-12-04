@@ -222,7 +222,7 @@ fun FloatingGlassBottomBar(
                     animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessLow),
                     label = "nav_glass_capsule_position"
                 )
-                if (selectedIndex >= 0 && NexaColors.IsLiquidGlass) {
+                if (selectedIndex >= 0 && (NexaColors.IsLiquidGlass || NexaColors.IsPureGlass)) {
                     val capsuleShape = RoundedCornerShape(50)
                     Box(
                         modifier = Modifier
@@ -240,16 +240,36 @@ fun FloatingGlassBottomBar(
                             .size(width = indicatorWidth, height = 48.dp)
                             .shadow(26.dp, capsuleShape, ambientColor = Color.Black.copy(alpha = 0.14f), spotColor = Color.Black.copy(alpha = 0.17f))
                             .clip(capsuleShape)
-                            .background(Brush.radialGradient(listOf(
-                                Color.White.copy(alpha = 0.99f),
-                                Color(0xFFF4F8E8).copy(alpha = 0.84f),
-                                Color(0xFFD5E2B5).copy(alpha = 0.68f)
-                            )))
-                            .border(1.dp, Brush.verticalGradient(listOf(
-                                Color.White.copy(alpha = 1.0f),
-                                Color.White.copy(alpha = 0.62f),
-                                Color(0xFF9EAD7B).copy(alpha = 0.58f)
-                            )), capsuleShape)
+                            .background(
+                                if (NexaColors.IsPureGlass) {
+                                    Brush.verticalGradient(listOf(
+                                        Color.White.copy(alpha = 0.78f),
+                                        Color.White.copy(alpha = 0.34f),
+                                        Color.White.copy(alpha = 0.56f)
+                                    ))
+                                } else {
+                                    Brush.radialGradient(listOf(
+                                        Color.White.copy(alpha = 0.99f),
+                                        Color(0xFFF4F8E8).copy(alpha = 0.84f),
+                                        Color(0xFFD5E2B5).copy(alpha = 0.68f)
+                                    ))
+                                }
+                            )
+                            .border(
+                                1.dp,
+                                Brush.verticalGradient(
+                                    if (NexaColors.IsPureGlass) listOf(
+                                        Color.White.copy(alpha = 0.96f),
+                                        Color.White.copy(alpha = 0.46f),
+                                        Color.White.copy(alpha = 0.72f)
+                                    ) else listOf(
+                                        Color.White.copy(alpha = 1.0f),
+                                        Color.White.copy(alpha = 0.62f),
+                                        Color(0xFF9EAD7B).copy(alpha = 0.58f)
+                                    )
+                                ),
+                                capsuleShape
+                            )
                     ) {
                         Box(Modifier.fillMaxWidth().height(14.dp).align(Alignment.TopCenter)
                             .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.88f), Color.Transparent))))
@@ -272,7 +292,13 @@ fun FloatingGlassBottomBar(
                     NexaTab.entries.forEach { tab ->
                         val selected = currentRoute == tab.route
                         val tint by animateColorAsState(
-                            targetValue = if (selected) (if (NexaColors.IsLiquidGlass) Color(0xFF40595D) else NexaColors.Primary) else (if (NexaColors.IsLiquidGlass) NexaColors.TextPrimary else NexaColors.TextSecondary),
+                            targetValue = if (selected) {
+                                when {
+                                    NexaColors.IsLiquidGlass -> Color(0xFF40595D)
+                                    NexaColors.IsPureGlass -> Color(0xFF182027)
+                                    else -> NexaColors.Primary
+                                }
+                            } else (if (NexaColors.IsLiquidGlass) NexaColors.TextPrimary else NexaColors.TextSecondary),
                             animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                             label = "nav_tint_${tab.route}"
                         )
