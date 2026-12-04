@@ -145,64 +145,78 @@ fun HomeScreen(
                 // Quiet resume feature: artwork and one clear action, no decorative banner.
                 val quickSong = recentlyPlayed.firstOrNull()
                 if (quickSong != null) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(NexaColors.Surface)
-                            .clickable { onPlaySong(quickSong, recentlyPlayed) }
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth().testTag("home_resume_card"),
+                        shape = RoundedCornerShape(24.dp),
+                        backgroundAlpha = 0.88f,
+                        onClick = { onPlaySong(quickSong, recentlyPlayed) }
                     ) {
-                        SongCoverArtwork(
-                            title = quickSong.title,
-                            thumbnailUrl = quickSong.thumbnailUrl,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.size(88.dp)
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Text(
-                                text = "Lanjutkan",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                                    letterSpacing = 0.5.sp
-                                ),
-                                color = NexaColors.Primary
-                            )
-                            Text(
-                                text = quickSong.title,
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
-                                ),
-                                color = NexaColors.TextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = quickSong.artist,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = NexaColors.TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Box(
+                        Row(
                             modifier = Modifier
-                                .size(42.dp)
-                                .clip(CircleShape)
-                                .background(NexaColors.Primary),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = "Putar kembali",
-                                tint = NexaColors.OnPrimary,
-                                modifier = Modifier.size(25.dp)
+                            SongCoverArtwork(
+                                title = quickSong.title,
+                                thumbnailUrl = quickSong.thumbnailUrl,
+                                shape = RoundedCornerShape(17.dp),
+                                modifier = Modifier.size(82.dp)
                             )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "LANJUTKAN",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                        letterSpacing = 1.15.sp
+                                    ),
+                                    color = NexaColors.Primary
+                                )
+                                Text(
+                                    text = quickSong.title,
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                                    ),
+                                    color = NexaColors.TextPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = quickSong.artist,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = NexaColors.TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (NexaColors.IsPureGlass) Color.White.copy(alpha = 0.9f)
+                                        else NexaColors.Primary
+                                    )
+                                    .then(
+                                        if (NexaColors.IsPureGlass) Modifier.border(
+                                            1.dp,
+                                            Color.White.copy(alpha = 0.92f),
+                                            CircleShape
+                                        ) else Modifier
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayArrow,
+                                    contentDescription = "Putar kembali",
+                                    tint = if (NexaColors.IsPureGlass) Color(0xFF182027) else NexaColors.OnPrimary,
+                                    modifier = Modifier.size(25.dp)
+                                )
+                            }
                         }
                     }
                 } else {
