@@ -375,6 +375,8 @@ fun MoodCategoryCard(
         PureGlassSurface(
             modifier = modifier
                 .height(68.dp)
+                .clip(cardShape)
+                .clickable(onClick = onClick)
                 .border(
                     1.dp,
                     Brush.verticalGradient(
